@@ -116,6 +116,12 @@ class ProjectTreeItem is TreeItem
         // are taken off and added again each time, from the current state.
         PopupMenu kept = parent:Control:GetPopupMenu()
         if kept not= undefined
+            // An open menu is left as it is: accessibility asks for the menu
+            // while building the row, and taking items off an open menu
+            // removes the one with focus.
+            if kept:IsShowing()
+                return kept
+            end
             integer index = 0
             repeat while index < gitMenuItems:GetSize()
                 kept:Remove(gitMenuItems:Get(index))
