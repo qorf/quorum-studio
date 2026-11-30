@@ -615,6 +615,38 @@ end
         return returnedTab
     end
 
+    /*
+        The project a scene file is in. If no open project holds it, the
+        folders above the scene are searched for a project (a folder with
+        Project/Project.qp), and that project is opened, so the scene's
+        models and textures are found from its folder. This happens when a
+        scene was left open after its project was closed, and Studio opens
+        it again at startup. Returns undefined if the scene is in no project.
+    */
+    private action FindSceneProject(File file, ProjectManager projects) returns QuorumProject
+        Iterator<QuorumProject> iterator = projects:GetIterator()
+        repeat while iterator:HasNext()
+            QuorumProject project = iterator:Next()
+            if project:IsScene(file)
+                //This scene file is in a project's location somewhere.
+                return project
+            end
+        end
+
+        File folder = file:GetParentDirectory()
+        repeat while folder not= undefined
+            File projectFile
+            projectFile:SetWorkingDirectory(folder:GetAbsolutePath())
+            projectFile:SetPath(projects:PROJECT + "/" + projects:PROJECT + "." + projects:EXTENSION)
+            if projects:IsProject(projectFile)
+                // Listeners are told, so the project shows in the Projects tab.
+                return projects:Open(projectFile)
+            end
+            folder = folder:GetParentDirectory()
+        end
+        return undefined
+    end
+
     private action OpenQuorumSceneTab(File file) returns VisualEditorTab
         boolean value = openFiles:HasKey(file:GetAbsolutePath())
         if value //it's already open
@@ -631,13 +663,9 @@ end
         Game game = manager:GetGame()
         QuorumStudio studio = cast(QuorumStudio, game)
         ProjectManager projects = studio:GetProjectManager()
-        Iterator<QuorumProject> iterator = projects:GetIterator()
-        repeat while iterator not= undefined and iterator:HasNext()
-            QuorumProject project = iterator:Next()
-            if project:IsScene(file)
-                //This scene file is in a project's location somewhere.
-                tab:SetProjectLocation(project:GetLocation())
-            end
+        QuorumProject sceneProject = FindSceneProject(file, projects)
+        if sceneProject not= undefined
+            tab:SetProjectLocation(sceneProject:GetLocation())
         end
 
         RememberOnDisk(file)
