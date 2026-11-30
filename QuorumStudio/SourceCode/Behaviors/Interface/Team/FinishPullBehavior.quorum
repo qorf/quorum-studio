@@ -54,6 +54,9 @@ class FinishPullBehavior is Behavior
 
     // What the editor work did, for the sentence (ProjectFilesRefresher's).
     text editorWords = ""
+    // Stash and Pull: the user's changes were stashed just before this
+    // pull and are still in the stash.
+    boolean stashed = false
 
     // The pull's groups in the Team tab, above git's (To push uses lower
     // numbers).
@@ -75,6 +78,21 @@ class FinishPullBehavior is Behavior
 
     action IsFinished returns boolean
         return finished
+    end
+
+    // Stash and Pull: the changes were stashed before this pull, so every
+    // report says where they are. Call it before the behavior runs.
+    action SetStashed(boolean value)
+        stashed = value
+    end
+
+    // " Your uncommitted changes are set aside ..." after Stash and Pull,
+    // else "".
+    private action StashWords returns text
+        if not stashed
+            return ""
+        end
+        return " Your uncommitted changes are set aside in a stash. Restore Stashed Changes puts them back when you're ready."
     end
 
     action Run(BehaviorEvent event)
@@ -104,7 +122,7 @@ class FinishPullBehavior is Behavior
         if result:IsCancelled()
             SetCommitsSection(teamTab, "stopped, nothing was changed")
             teamTab:RemoveSection(PULL_FILES_KEY)
-            reporter:Report("Pull stopped. Nothing was changed.")
+            reporter:Report("Pull stopped. Nothing was changed." + StashWords())
             return now
         end
 
@@ -113,7 +131,7 @@ class FinishPullBehavior is Behavior
             text branch = GetBranch()
             SetCommitsSection(teamTab, branch + " isn't on the server yet")
             teamTab:RemoveSection(PULL_FILES_KEY)
-            reporter:Report(branch + " isn't on the server yet, so there's nothing to pull. Push it to share it with your team.")
+            reporter:Report(branch + " isn't on the server yet, so there's nothing to pull. Push it to share it with your team." + StashWords())
             return now
         end
 
@@ -138,13 +156,13 @@ class FinishPullBehavior is Behavior
             integer conflictFiles = result:GetConflicts():GetSize()
             SetCommitsSection(teamTab, teamTab:CountWords(conflictFiles, "file has", "files have") + " conflicts")
             ReportConflicts(title, workTree)
-            reporter:Report("Pulled from " + upstream + ", but " + teamTab:CountWords(conflictFiles, "file has", "files have") + " conflicts.")
+            reporter:Report("Pulled from " + upstream + ", but " + teamTab:CountWords(conflictFiles, "file has", "files have") + " conflicts." + StashWords())
             return now
         end
 
         if status = constants:PULL_MERGE_ALREADY_UP_TO_DATE or result:GetCommitCount() = 0
             SetCommitsSection(teamTab, "already up to date")
-            reporter:Report("Already up to date. Nobody has pushed anything new to " + upstream + ".")
+            reporter:Report("Already up to date. Nobody has pushed anything new to " + upstream + "." + StashWords())
             return now
         end
 
@@ -154,7 +172,7 @@ class FinishPullBehavior is Behavior
             text sentence = "Pulled " + teamTab:CountWords(result:GetCommitCount(), "commit", "commits") + " from " + upstream
             sentence = sentence + " and combined them with your " + yours + ". Git made a commit to join them. "
             sentence = sentence + teamTab:CountWords(GetAheadCount(afterStatus), "commit", "commits") + " to push."
-            reporter:Report(sentence + editorWords)
+            reporter:Report(sentence + editorWords + StashWords())
             return now
         end
 
@@ -162,7 +180,7 @@ class FinishPullBehavior is Behavior
         SetCommitsSection(teamTab, "")
         text pulled = "Pulled " + teamTab:CountWords(result:GetCommitCount(), "commit", "commits") + " from " + upstream + AuthorWords() + ". "
         pulled = pulled + teamTab:CountWords(fileCount, "file", "files") + " changed."
-        reporter:Report(pulled + editorWords)
+        reporter:Report(pulled + editorWords + StashWords())
     end
 
     // The repository's folder, with / between folders.
@@ -355,11 +373,16 @@ class FinishPullBehavior is Behavior
         integer kind = result:GetErrorKind()
         if wording:IsCredentialsProblem(kind)
             reporter:ReportCredentialsProblem(project, kind, "pull", title, result:GetDetails())
+            // That dialog's words are shared, so the stash is said apart.
+            if stashed
+                text stashSentence = StashWords()
+                reporter:Report(stashSentence:Trim())
+            end
             return now
         end
         GitProblem problem
         problem:SetTitle(title)
-        problem:SetMessage(wording:GetSentence(kind, "pull", ""))
+        problem:SetMessage(wording:GetSentence(kind, "pull", "") + StashWords())
         problem:SetDetails(result:GetDetails())
         reporter:ReportProblem(problem)
     end
@@ -387,7 +410,7 @@ class FinishPullBehavior is Behavior
         elseif count > 1
             countWords = "" + count + " files"
         end
-        problem:SetMessage("Couldn't pull. The server changed " + countWords + " that you've also changed but haven't committed. Nothing was changed. Stash and Pull puts your changes aside, pulls, then puts them back. Or commit them first, then pull again.")
+        problem:SetMessage("Couldn't pull. The server changed " + countWords + " that you've also changed but haven't committed. Nothing was changed. Stash and Pull puts your changes aside in a stash, then pulls; Restore Stashed Changes puts them back when you're ready. Or commit them first, then pull again.")
 
         integer index = 0
         repeat while index < paths:GetSize()
@@ -475,7 +498,7 @@ class FinishPullBehavior is Behavior
         openFirst:SetFile(firstFile)
         GitProblem problem
         problem:SetTitle(title)
-        problem:SetMessage(message)
+        problem:SetMessage(message + StashWords())
         problem:SetDetails(list)
         problem:SetAction("Open " + firstFile:GetFileName(), openFirst)
         TeamReporter reporter

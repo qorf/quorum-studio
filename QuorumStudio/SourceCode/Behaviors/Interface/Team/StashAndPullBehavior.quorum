@@ -10,11 +10,14 @@ use Libraries.Development.Environment.Projects.Quorum.QuorumProject
 
 /*
 Stash and Pull, from the dialog for a pull your uncommitted changes are in
-the way of. Main thread. Three steps go on the git thread, which runs them
-in order: stash every change (StashWorkBehavior), pull (PullRequestBehavior,
-as Team > Pull does), then put the stash back (RestoreStashWorkBehavior),
-however the pull ended. The restore puts back only the stash this made, and
-does nothing if the stash wasn't made.
+the way of. Main thread. Two steps go on the git thread, which runs them
+in order: stash every change (StashWorkBehavior), then pull
+(PullRequestBehavior, as Team > Pull does). The stash is not put back:
+the pull was stopped because the server changed the same files, so putting
+it back right away is a merge of those files, and JGit writes conflict
+markers into them when it fails. The pull's report says the changes are in
+the stash, and Restore Stashed Changes puts them back when the user is
+ready (2026-11-30).
 */
 class StashAndPullBehavior is Behavior
     QuorumProject project = undefined
@@ -37,9 +40,6 @@ class StashAndPullBehavior is Behavior
 
         StashWorkBehavior stash
         stash:Setup(project, "Stashed before pulling")
-        RestoreStashWorkBehavior restore
-        restore:Setup(project)
-        restore:SetSource(stash)
 
         ThreadRunner runner = behaviors:GetGitRunner()
         runner:Add(stash)
@@ -48,7 +48,7 @@ class StashAndPullBehavior is Behavior
         OutputEditorTabPane outPane = studio:GetOutputPane()
         outPane:GetTeamTab()
         pullRequest:Prepare(project, undefined)
-        pullRequest:SetAfterEveryPull(restore)
+        pullRequest:SetStashedBefore(stash)
         ThreadedBehavior threaded = behaviors:GetThreadedPullRequestBehavior()
         threaded:Run(event)
     end

@@ -10,6 +10,7 @@ use Libraries.Development.Environment.Configuration.Options
 use Libraries.Development.Versioning.Git
 use Libraries.Development.Versioning.PullRequest
 use Libraries.Development.Versioning.PullResult
+use Libraries.Development.Versioning.StashResult
 use Libraries.Development.Versioning.StatusResult
 use Libraries.Development.Versioning.TeamStatus
 use Libraries.Development.Versioning.TeamProgressMonitor
@@ -25,9 +26,9 @@ behavior TeamPullBehavior was given (Push, for "Pull, then Push").
 class PullRequestBehavior is QuorumStudioBehavior
     QuorumProject project = undefined
     QuorumStudioBehavior afterCleanPull = undefined
-    // Stash and Pull: run on the git thread after any pull, clean or not,
-    // to put the stashed changes back.
-    QuorumStudioBehavior afterEveryPull = undefined
+    // Stash and Pull: the stash made just before the next pull, so the
+    // pull's report can say the changes are in it.
+    StashWorkBehavior stashedBefore = undefined
     boolean pulling = false
     GitConstants constants
 
@@ -39,12 +40,12 @@ class PullRequestBehavior is QuorumStudioBehavior
     end
 
     /*
-    This action sets a behavior to run on the git thread right after the
-    next pull, however it ended (Stash and Pull puts the stashed changes
-    back). Call it on the main thread, after Prepare.
+    This action says the next pull comes right after a stash (Stash and
+    Pull). The stash isn't put back; when it was made, the pull's report
+    says the changes are in it. Call it on the main thread, after Prepare.
     */
-    action SetAfterEveryPull(QuorumStudioBehavior value)
-        afterEveryPull = value
+    action SetStashedBefore(StashWorkBehavior value)
+        stashedBefore = value
     end
 
     // A pull is queued or running.
@@ -55,8 +56,8 @@ class PullRequestBehavior is QuorumStudioBehavior
     action Run(BehaviorEvent event)
         QuorumProject pullProject = project
         QuorumStudioBehavior afterPull = afterCleanPull
-        QuorumStudioBehavior afterAny = afterEveryPull
-        afterEveryPull = undefined
+        StashWorkBehavior stash = stashedBefore
+        stashedBefore = undefined
         project = undefined
         afterCleanPull = undefined
         if pullProject = undefined
@@ -101,12 +102,19 @@ class PullRequestBehavior is QuorumStudioBehavior
 
         FinishPullBehavior finish
         finish:Setup(pullProject, result, beforeStatus, afterStatus)
+        // Stash and Pull: the stash ran first on this thread, so its result
+        // is known. Only a stash that was made is mentioned.
+        if stash not= undefined
+            StashResult stashResult = stash:GetResult()
+            if stashResult not= undefined
+                if stashResult:IsSuccessful()
+                    finish:SetStashed(true)
+                end
+            end
+        end
         outPane:AddBehavior(finish)
         pulling = false
 
-        if afterAny not= undefined
-            afterAny:Run(event)
-        end
         if afterPull not= undefined and IsClean(result)
             afterPull:Run(event)
         end
