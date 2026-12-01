@@ -128,15 +128,36 @@ class QuorumProjectView is ProjectView
         File projectFolder = sources:GetParentDirectory()
         Array<File> projectFolders = projectFolder:GetDirectoryListing()
         i = 0
+        // The project's own folders and files, as inside a folder: folders
+        // first, then files, each sorted by name. Project, Run and Build are
+        // Studio's own and are left out, as are hidden files. Files here,
+        // such as a Data.csv a program reads, belong to the project too.
+        Array<File> topFolders
+        Array<File> topFiles
         repeat while i < projectFolders:GetSize()
             File sub = projectFolders:Get(i)
             text name = sub:GetFileName()
-            if (sub:IsDirectory() and name not= "Project"
-                and name not= "Run"
-                and name not= "Build")
-                ProjectTreeItem folder = GetItem(sub)
-                folders:Add(folder)
+            if sub:IsDirectory()
+                if name not= "Project" and name not= "Run" and name not= "Build"
+                    topFolders:Add(sub)
+                end
+            elseif not sub:IsHidden()
+                topFiles:Add(sub)
             end
+            i = i + 1
+        end
+        FileNameSorter sorter
+        topFolders:Sort(sorter)
+        topFiles:Sort(sorter)
+
+        i = 0
+        repeat while i < topFolders:GetSize()
+            folders:Add(GetItem(topFolders:Get(i)))
+            i = i + 1
+        end
+        i = 0
+        repeat while i < topFiles:GetSize()
+            folders:Add(MakeFileItem(topFiles:Get(i)))
             i = i + 1
         end
 
@@ -187,6 +208,27 @@ class QuorumProjectView is ProjectView
 
     
 
+    /*
+        A file's row in the Project Tree: its name and icon, opening in a tab
+        when activated. The project's main file is remembered.
+    */
+    private action MakeFileItem(File file) returns ProjectTreeItem
+        ProjectTreeItem item
+        item:SetFile(file)
+        item:SetName(file:GetFileName())
+        item:SetProject(project)
+        item:SetIcon(GetFileIcon(file))
+
+        OpenTabBehavior openTabBehavior = behaviors:GetOpenTabBehavior()
+        item:SetBehavior(openTabBehavior)
+        openTabBehavior:SetMainApplication(studio)
+
+        if project:IsMainFile(file) //THERE CAN ONLY BE ONE
+            project:SetMainFileProjectTreeItem(item)
+        end
+        return item
+    end
+
     private action GetItem(File source) returns ProjectTreeItem
         ProjectTreeItem value
         Array<File> listing = source:GetDirectoryListing()
@@ -228,23 +270,7 @@ class QuorumProjectView is ProjectView
             if file:IsHidden()
                 //for now do nothing if the file is hidden
             else
-                ProjectTreeItem item
-                item:SetFile(file)
-                
-                item:SetName(file:GetFileName())
-                item:SetProject(project)
-                item:SetIcon(GetFileIcon(file))
-
-                OpenTabBehavior openTabBehavior = behaviors:GetOpenTabBehavior()
-                item:SetBehavior(openTabBehavior)
-                openTabBehavior:SetMainApplication(studio)
-
-                if not project:IsMainFile(file)
-                    
-                else //THERE CAN ONLY BE ONE
-                    project:SetMainFileProjectTreeItem(item)
-                end
-                items:Add(item)
+                items:Add(MakeFileItem(file))
             end
             i = i + 1
         end
