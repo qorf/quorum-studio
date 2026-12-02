@@ -3,6 +3,8 @@ package Libraries.Development.Environment.Studio.Interface
 use Libraries.Containers.Array
 use Libraries.Containers.HashTable
 use Libraries.Game.Graphics.Label
+use Libraries.Interface.Item2D
+use Libraries.Game.Graphics.Drawable
 use Libraries.Game.Graphics.Font
 use Libraries.Game.Graphics.ColorGroup
 use Libraries.Interface.Controls.LineNumberGutter
@@ -34,6 +36,8 @@ class StudioLineGutter is LineNumberGutter
     constant integer STOPPED_MARK = 61537
     // The marker's size and its lane's width, in points. The dot is one em
     // wide and the arrow seven eighths, so the lane leaves room either side.
+    // The lane starts at the gutter's left edge: it is the gutter's left
+    // padding, in place of LineNumberGutter's left margin.
     constant integer MARKER_SIZE = 13
     constant integer MARKER_LANE_WIDTH = 16
 
@@ -46,7 +50,8 @@ class StudioLineGutter is LineNumberGutter
     OptionsConstants optionsConstants
 
     action GetGutterThickness returns number
-        return parent:LineNumberGutter:GetGutterThickness() + MARKER_LANE_WIDTH * GetInterfaceScale()
+        // The lane replaces the left margin LineNumberGutter counts.
+        return parent:LineNumberGutter:GetGutterThickness() + (MARKER_LANE_WIDTH - GetLeftMargin()) * GetInterfaceScale()
     end
 
     // Only once: the block editor hands over its breakpoint list on every build.
@@ -77,10 +82,7 @@ class StudioLineGutter is LineNumberGutter
             return now
         end
 
-        integer fontSize = control:GetFontSize()
-        if GetDefaultLayoutProperties():HasNumberPropertyOverride("fontSize")
-            fontSize = GetFontSize()
-        end
+        integer fontSize = GetNumberFontSize()
         Font font = PickFont()
 
         LayoutProperties properties = GetCurrentLayoutProperties()
@@ -91,10 +93,11 @@ class StudioLineGutter is LineNumberGutter
         // As LineNumberGutter, with the marker lane on the left.
         text linesInText = "" + control:GetLineCount()
         integer glyphsRequired = linesInText:GetSize()
-        number leftMargin = properties:GetLeftMargin() * GetInterfaceScale()
         number rightMargin = properties:GetRightMargin() * GetInterfaceScale()
         number laneWidth = MARKER_LANE_WIDTH * GetInterfaceScale()
-        number width = font:GetGlyph("0"):horizontalAdvance * glyphsRequired + leftMargin + laneWidth + rightMargin
+        // Measured as GetGutterThickness measures it, so the numbers line up
+        // with the gutter's edge rather than past it.
+        number width = GetDigitWidth(font) * glyphsRequired + laneWidth + rightMargin
 
         // If the horizontal scroll bar is visible, the rendering area is
         // shorter than the gutter, as in LineNumberGutter.
@@ -159,7 +162,12 @@ class StudioLineGutter is LineNumberGutter
                 Label marker = GetMarker(counter)
                 marker:SetText(mark)
                 marker:SetColor(markColor)
-                marker:SetPosition(leftMargin + (laneWidth - marker:GetWidth()) / 2.0, y + height / 2.0 - marker:GetHeight() / 2.0)
+                // Centered across the lane, never left of the gutter's edge.
+                number markerX = (laneWidth - marker:GetWidth()) / 2.0
+                if markerX < 0
+                    markerX = 0
+                end
+                marker:SetPosition(markerX, MarkerY(label, marker))
                 Add(marker)
             end
 
@@ -173,6 +181,33 @@ class StudioLineGutter is LineNumberGutter
         if not bandPlaced
             HideBand()
         end
+    end
+
+    /*
+    Where a marker goes so the bottom of its dot or arrow is level with the
+    bottom of the line's number. Each label's first glyph is measured where
+    the label laid it out, so neither font's metrics are assumed. Centering
+    the marker's label box, as before, left the dot about half a line high,
+    because the icon font's box isn't centered on its glyphs.
+    */
+    private action MarkerY(Label numberLabel, Label marker) returns number
+        return numberLabel:GetY() + GlyphBottom(numberLabel) - GlyphBottom(marker)
+    end
+
+    // The bottom of a label's first glyph, from the label's own bottom.
+    private action GlyphBottom(Label label) returns number
+        // Asking for the height lays the label's glyphs out.
+        number height = label:GetHeight()
+        Array<Item2D> children = label:GetChildren()
+        integer index = 0
+        repeat while index < children:GetSize()
+            Item2D child = children:Get(index)
+            if child is Drawable
+                return child:GetY()
+            end
+            index = index + 1
+        end
+        return 0
     end
 
     /*
