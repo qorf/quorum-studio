@@ -624,13 +624,23 @@ end
         it again at startup. Returns undefined if the scene is in no project.
     */
     private action FindSceneProject(File file, ProjectManager projects) returns QuorumProject
+        // With one project's folder inside another's, the scene belongs to
+        // the deepest one: the open project with the longest folder path.
+        QuorumProject found = undefined
+        integer foundSize = -1
         Iterator<QuorumProject> iterator = projects:GetIterator()
         repeat while iterator:HasNext()
             QuorumProject project = iterator:Next()
             if project:IsScene(file)
-                //This scene file is in a project's location somewhere.
-                return project
+                integer size = project:GetLocation():GetAbsolutePath():GetSize()
+                if size > foundSize
+                    found = project
+                    foundSize = size
+                end
             end
+        end
+        if found not= undefined
+            return found
         end
 
         File folder = file:GetParentDirectory()

@@ -18,6 +18,7 @@ use Libraries.Interface.Controls.Checkbox
 use Libraries.Interface.Controls.RadioButton
 use Libraries.Development.Environment.Projects.Quorum.QuorumProject
 use Libraries.Development.Environment.Projects.ProjectProperty
+use Libraries.Development.Environment.Projects.ProjectPaths
 use Libraries.Containers.Iterator
 use Libraries.Containers.Array
 use Libraries.Game.Graphics.Gradient
@@ -575,7 +576,10 @@ TextField spikeProgramSlot
     action SetAppIconLocation(File file)
         text projectPath = project:GetLocation():GetAbsolutePath()
         text path = file:GetAbsolutePath()
-        if path:StartsWith(projectPath)
+        // Only a file inside the project's folder is stored from it, so an
+        // icon in "Game3D" isn't stored as "3D/..." for a project in "Game".
+        ProjectPaths paths
+        if paths:IsInFolder(projectPath, path)
             path = path:GetSubtext(projectPath:GetSize())
         end
         appIconField:SetText(path)

@@ -2,6 +2,7 @@ package Libraries.Development.Environment.Projects.Quorum
 use Libraries.Development.Environment.Projects.Project
 use Libraries.Containers.Array
 use Libraries.Development.Environment.Projects.ProjectProperty
+use Libraries.Development.Environment.Projects.ProjectPaths
 use Libraries.Containers.Iterator
 use Libraries.System.File
 use Libraries.Data.Formats.JavaScriptObjectNotation
@@ -204,16 +205,10 @@ public constant text PYTHON_SPIKE_PROGRAM_SLOT = "PythonSpikeProgramSlot"
         if file:GetFileExtension() not= DEFAULT_FILE_EXTENSION
             return false //not a source code file
         end
-        text path = file:GetAbsolutePath()
-        //check if the path is under the project location
-        File location = GetLocation()
-        text sourceLocation = sources:GetAbsolutePath()
-
-        if path:StartsWith(sourceLocation)
-            return true
-        end
-        
-        return false
+        // Under the project's source folder, followed by a separator, so
+        // "SourceCode" doesn't hold "SourceCodeOld".
+        ProjectPaths paths
+        return paths:IsInFolder(sources:GetAbsolutePath(), file:GetAbsolutePath())
     end
 
     action GetSources returns Array<File>
@@ -580,14 +575,16 @@ public constant text PYTHON_SPIKE_PROGRAM_SLOT = "PythonSpikeProgramSlot"
         This action looks at the path of the scene file and determines
         whether it is in a sub-folder to the current project. If it is, it returns 
         true and if not, false. It does not require that the scene file be in a special
-        folder. 
+        folder. The project's folder must be followed by a separator, so a
+        project in "Game" doesn't claim a scene in "Game3D".
     */
     action IsScene(File file) returns boolean
+        if file = undefined
+            return false
+        end
         File location = GetLocation()
-        text projectPath = location:GetAbsolutePath()
-        text filePath = file:GetAbsolutePath()
-
-        return filePath:StartsWith(projectPath)
+        ProjectPaths paths
+        return paths:IsInFolder(location:GetAbsolutePath(), file:GetAbsolutePath())
     end
 
     /* This action returns the build path for image sheets. */

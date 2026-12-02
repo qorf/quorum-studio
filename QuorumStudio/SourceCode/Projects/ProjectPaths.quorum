@@ -1,0 +1,31 @@
+package Libraries.Development.Environment.Projects
+
+/*
+    ProjectPaths answers whether a path is inside a folder. The folder must
+    be followed by a separator in the path, so "Game" doesn't hold
+    "GameTwo/Main.quorum", and / and \ are treated alike, so Windows paths
+    compare the same way as Mac and Linux ones.
+*/
+class ProjectPaths
+    /*
+        Whether the path is the folder itself or inside it, at any depth.
+
+        Attribute: Parameter folderPath The folder's absolute path
+        Attribute: Parameter path The absolute path to look for in the folder
+        Attribute: Returns true if the path is the folder or inside it
+    */
+    action IsInFolder(text folderPath, text path) returns boolean
+        if folderPath = undefined or path = undefined or folderPath = ""
+            return false
+        end
+        text folder = folderPath:Replace("\", "/")
+        text inner = path:Replace("\", "/")
+        if folder:EndsWith("/")
+            folder = folder:GetSubtext(0, folder:GetSize() - 1)
+        end
+        if inner = folder
+            return true
+        end
+        return inner:StartsWith(folder + "/")
+    end
+end
