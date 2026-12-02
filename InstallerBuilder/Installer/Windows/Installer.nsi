@@ -132,8 +132,16 @@ Section "Core" SecDummy
 
   SetOutPath "$INSTDIR"
   
-  ;Delete the old standard library so it can be copied in.
+  ;Delete the old version's folders so files a newer Studio no longer has
+  ;don't stay behind (an old Android template file, an old jar or native,
+  ;an older JDK's files). Each is copied in again below.
   RMDir /r $INSTDIR\Library
+  RMDir /r $INSTDIR\External
+  RMDir /r $INSTDIR\Resources
+  RMDir /r $INSTDIR\Templates
+  RMDir /r $INSTDIR\libraries
+  RMDir /r $INSTDIR\jni
+  RMDir /r $INSTDIR\Java
   ;if they have the jdk8 jre, kill it, if you have to
   RMDir /r $INSTDIR\jre
   
