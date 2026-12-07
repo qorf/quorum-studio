@@ -69,6 +69,7 @@ class Options is ProjectListener
     constant text BAMBU_START_GCODE = "Bambu Start G-code"
     constant text BAMBU_END_GCODE = "Bambu End G-code"
     constant text BAMBU_SETTINGS = "Bambu Settings"
+    constant text ADAPTIVE_WALLS = "Adaptive Walls"
     constant text CLOSED_PROPERTIES_SECTIONS = "Closed Properties Sections"
     constant text TERRAIN_CURSOR_BEAM = "Terrain Cursor Beam"
     constant text TERRAIN_CURSOR_CROSSHAIR = "Terrain Cursor Crosshair"
@@ -121,6 +122,8 @@ class Options is ProjectListener
     text bambuStartGcode = ""
     text bambuEndGcode = ""
     text bambuSettings = ""
+    // Whether prints from Studio slice with adaptive walls (3D Printing tab).
+    boolean adaptiveWalls = false
     number blocksHeightScaling = 1
     number blocksScopeWidthScaling = 1
 
@@ -522,6 +525,14 @@ action GetBlocksScopeWidthScaling returns number
         bambuSettings = path
     end
 
+    action IsAdaptiveWalls returns boolean
+        return adaptiveWalls
+    end
+
+    action SetAdaptiveWalls(boolean value)
+        adaptiveWalls = value
+    end
+
     action OpenedProject(QuorumProject project)
         File file = project:GetPropertiesLocation()
         if file not= undefined
@@ -751,6 +762,7 @@ action GetBlocksScopeWidthScaling returns number
         notation:Add(BAMBU_START_GCODE, bambuStartGcode)
         notation:Add(BAMBU_END_GCODE, bambuEndGcode)
         notation:Add(BAMBU_SETTINGS, bambuSettings)
+        notation:Add(ADAPTIVE_WALLS, adaptiveWalls)
         notation:Add(BLOCKS_HEIGHT_SCALING, blocksHeightScaling)
         notation:Add(BLOCKS_SCOPE_WIDTH_SCALING, blocksScopeWidthScaling)
         notation:Add(TERRAIN_CURSOR_BEAM, terrainCursorSettings:IsShowingBeam())
@@ -1051,6 +1063,10 @@ if object:IsNumber()
         elseif key = BAMBU_SETTINGS
             if object:IsText()
                 bambuSettings = object:GetText()
+            end
+        elseif key = ADAPTIVE_WALLS
+            if object:IsBoolean()
+                adaptiveWalls = object:GetBoolean()
             end
         elseif key = CLOSED_PROPERTIES_SECTIONS
             if not object:IsEmpty()

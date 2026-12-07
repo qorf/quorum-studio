@@ -80,6 +80,7 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
     Array<text> printerNames
     PrinterList printers
     Grouping bambuCard = undefined
+    Checkbox adaptiveWallsCheckbox = undefined
     Label bambuStatus = undefined
     StackedRowPage printingPage = undefined
     TextField bambuStartField = undefined
@@ -236,6 +237,7 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
         options:SetBambuStartGcode(bambuStartField:GetText())
         options:SetBambuEndGcode(bambuEndField:GetText())
         options:SetBambuSettings(bambuSettingsField:GetText())
+        options:SetAdaptiveWalls(adaptiveWallsCheckbox:GetToggleState())
     end
 
     action Load
@@ -304,6 +306,7 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
         bambuStartField:SetText(options:GetBambuStartGcode())
         bambuEndField:SetText(options:GetBambuEndGcode())
         bambuSettingsField:SetText(options:GetBambuSettings())
+        adaptiveWallsCheckbox:SetToggleState(options:IsAdaptiveWalls())
         printerBox:Select(printerIndex)
         ShowPrinter()
     end
@@ -450,8 +453,9 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
 
     /*
         The 3D Printing tab: the printer you print on, set once (File > Print
-        and every model's preview start with it), and, for a Bambu Lab
-        printer only, Bambu's own files, which Quorum can't include.
+        and every model's preview start with it), whether walls are
+        adaptive, and, for a Bambu Lab printer only, Bambu's own files,
+        which Quorum can't include.
     */
     private action CreatePrintingTab returns Tab
         Tab tab
@@ -480,6 +484,15 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
         printerBox = printerCard:AddComboBox("Printer", printerNames)
         printerBox:AddComboBoxListener(me)
         printerFacts = printerCard:AddLabel("Printer Facts", "")
+
+        // how the walls are made, for every print from Studio
+        Grouping wallsCard = page:AddGrouping("Walls")
+        wallsCard:SetTitle("Walls")
+        adaptiveWallsCheckbox = wallsCard:AddCheckbox("Adaptive walls")
+        adaptiveWallsCheckbox:SetDescription("Walls change width to fill thin parts exactly. Warning: printing with adaptive walls is slower to prepare; slicing can take much longer on some models.")
+        wallsCard:AddLabel("Adaptive Walls Note", "Walls change width to fill thin parts exactly.")
+        // the cost, said plainly beside the choice
+        wallsCard:AddLabel("Adaptive Walls Warning", "Warning: printing with adaptive walls is slower to prepare. Slicing can take much longer on some models.")
 
         // Bambu's own files: shown only for a Bambu Lab printer
         bambuCard = page:AddGrouping("Bambu Lab")

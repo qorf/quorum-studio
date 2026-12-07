@@ -7,6 +7,7 @@ use Libraries.Interface.Controls.Dialog
 use Libraries.Development.Environment.Studio.Interface.ReplaceDialog
 use Libraries.Interface.Controls.Checkbox
 use Libraries.Interface.Item
+use Libraries.Interface.Controls.Scenes.SceneEditor
 use Libraries.Interface.Controls.TextBox
 use Libraries.Interface.Selections.TextBoxSelection
 use Libraries.Game.GameStateManager
@@ -33,6 +34,11 @@ class CopyBehavior is EditorBehavior
             CodeEditor editor = block:GetEditor()
             newEvent:SetItem(editor)
             blockBehave:Run(newEvent)
+        elseif FindFocusedSceneEditor(item) not= undefined
+            // The scene's items. From qorf/quorum-language PR 138
+            // (sudjae1, Clay-Ivie).
+            SceneEditor sceneEditor = FindFocusedSceneEditor(item)
+            sceneEditor:CopySelectedItems()
         end
     end
 end

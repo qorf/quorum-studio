@@ -122,9 +122,11 @@ class PrintBehavior is QuorumStudioBehavior
     action GetSetup(File file) returns PrintSetup
         text key = file:GetAbsolutePath()
         if setups:HasKey(key)
-            // the printer is always Studio's (Quorum Studio Properties)
+            // the printer and the walls are always Studio's (Quorum Studio
+            // Properties, 3D Printing)
             PrintSetup kept = setups:GetValue(key)
             kept:SetPrinter(GetPrinter())
+            kept:SetAdaptive(IsAdaptiveWalls())
             return kept
         end
         ModelData data = undefined
@@ -142,6 +144,7 @@ class PrintBehavior is QuorumStudioBehavior
         setup:SetUnits(UnitsFor(file))
         setup:SetUpAxis(NaturalUpAxis(file))
         setup:SetPrinter(GetPrinter())
+        setup:SetAdaptive(IsAdaptiveWalls())
         setup:UseRealSize()
         setups:Add(key, setup)
         return setup
@@ -218,6 +221,7 @@ class PrintBehavior is QuorumStudioBehavior
         settings:SetName(printer:GetName())
         settings:SetParent(printer)
         settings:SetNumber("unitScale", 1)
+        settings:SetBoolean("adaptive", IsAdaptiveWalls())
         TerrainPrintMesh builder = terrain:GetPrintChoices()
         ModelData solid = builder:Build(terrain:GetWorldTerrain():GetData(), settings)
         PrintSliceBehavior slice
@@ -364,6 +368,15 @@ class PrintBehavior is QuorumStudioBehavior
             printer = printers:Find("Generic printer")
         end
         return printer
+    end
+
+    /*
+        Returns whether prints slice with adaptive walls: Studio's choice, in
+        Quorum Studio Properties on the 3D Printing tab.
+    */
+    action IsAdaptiveWalls returns boolean
+        QuorumStudio studio = GetMainApplication()
+        return studio:GetOptions():IsAdaptiveWalls()
     end
 
     /*
