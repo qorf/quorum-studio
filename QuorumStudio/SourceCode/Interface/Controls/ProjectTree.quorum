@@ -133,9 +133,11 @@ class ProjectTree is Tree, SelectionListener, ProjectListener, TreeChangeListene
         repeat while items:HasNext()
             curr = cast(ProjectTreeItem, items:Next())
             if states:HasKey(curr:GetFile():GetAbsolutePath())
-                curr:Resize()
-                curr:Open()
+                // A folder emptied since (its files moved or deleted) stays
+                // closed: an open row with no children can't be laid out.
                 if curr:IsSubtree()
+                    curr:Resize()
+                    curr:Open()
                     OpenExpandState(states, curr)
                 end
             end
@@ -150,9 +152,10 @@ class ProjectTree is Tree, SelectionListener, ProjectListener, TreeChangeListene
         repeat while value:HasNext()
             ProjectTreeItem curr = cast(ProjectTreeItem, value:Next())
             if states:HasKey(curr:GetFile():GetAbsolutePath())
-                curr:Resize()
-                curr:Open()
+                // As in LoadExpandState: an emptied folder stays closed.
                 if curr:IsSubtree()
+                    curr:Resize()
+                    curr:Open()
                     OpenExpandState(states, curr)
                 end
             end
