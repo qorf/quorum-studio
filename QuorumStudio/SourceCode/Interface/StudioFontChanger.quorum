@@ -1,0 +1,201 @@
+package Libraries.Development.Environment.Studio
+
+use Libraries.Development.Environment.Configuration.Options
+use Libraries.Development.Environment.Studio.Interface.CodeTextBox
+use Libraries.Development.Environment.Studio.Interface.StudioBlockEditor
+use Libraries.Development.Environment.Studio.Interface.EditorTab
+use Libraries.Interface.Controls.Control
+use Libraries.Interface.Controls.MenuItem
+use Libraries.Interface.Controls.Tab
+use Libraries.Interface.Item2D
+use Libraries.Interface.Layouts.LayoutProperties
+use Libraries.Game.Game
+use Libraries.Game.Layer
+use Libraries.Game.Layer2D
+use Libraries.Game.GameStateManager
+use Libraries.Game.Graphics.Font
+use Libraries.Game.Graphics.Label
+use Libraries.Game.Graphics.Fonts.FontManager
+use Libraries.Containers.Array
+use Libraries.Containers.Iterator
+
+/*
+    This class changes the fonts of the controls Quorum Studio has already
+    made when the fonts chosen on the Fonts tab change. Controls made later
+    pick the new fonts on their own. Call RememberFonts before the choices
+    change, then ChangeFonts after them.
+
+    A control changes when its font is the one its part of Studio used
+    before: the code editor's old font in the code editor, the blocks' old
+    font in blocks, and the interface's old font everywhere else. Fonts a
+    control chose for itself, such as icons, stay as they are. The code
+    editor and blocks also take their new sizes.
+
+    Attribute: Example
+    use Libraries.Development.Environment.Studio.StudioFontChanger
+    use Libraries.Development.Environment.Configuration.Options
+
+    Options options
+    StudioFontChanger changer
+    changer:RememberFonts(options)
+    options:SetInterfaceFont("Arial")
+    options:ApplyFonts()
+    changer:ChangeFonts(options)
+*/
+class StudioFontChanger
+    text oldInterfaceFont = undefined
+    text oldCodeEditorFont = undefined
+    text oldBlocksFont = undefined
+
+    text newInterfaceFont = undefined
+    text newCodeEditorFont = undefined
+    text newBlocksFont = undefined
+
+    // Which of Studio's three fonts a part of the interface uses.
+    constant integer INTERFACE_PART = 0
+    constant integer CODE_EDITOR_PART = 1
+    constant integer BLOCKS_PART = 2
+
+    /*
+        This action remembers the fonts Studio uses now, so ChangeFonts can
+        find the controls that use them.
+
+        Attribute: Parameter options Quorum Studio's options, before they change.
+    */
+    action RememberFonts(Options options)
+        Label usual
+        oldInterfaceFont = usual:GetDefaultFontName()
+        oldCodeEditorFont = options:GetCodeEditorFontName()
+        oldBlocksFont = options:GetBlocksFontName()
+    end
+
+    /*
+        This action gives every control that uses a remembered font the font
+        chosen now, in every layer of the window and in every open editor,
+        shown or not. Call options:ApplyFonts first, so the interface's new
+        font is set.
+
+        Attribute: Parameter options Quorum Studio's options, after they changed.
+    */
+    action ChangeFonts(Options options)
+        if oldInterfaceFont = undefined
+            return now
+        end
+        Label usual
+        newInterfaceFont = usual:GetDefaultFontName()
+        newCodeEditorFont = options:GetCodeEditorFontName()
+        newBlocksFont = options:GetBlocksFontName()
+
+        GameStateManager manager
+        Game game = manager:GetGame()
+        Iterator<Layer> layers = game:GetLayerIterator()
+        repeat while layers:HasNext()
+            Layer layer = layers:Next()
+            if layer is Layer2D
+                Layer2D layer2D = cast(Layer2D, layer)
+                integer i = 0
+                repeat while i < layer2D:GetSize()
+                    ChangeItem(layer2D:Get(i), INTERFACE_PART, options)
+                    i = i + 1
+                end
+            end
+        end
+
+        // Editors in tabs that aren't showing aren't in a layer.
+        if game is QuorumStudio
+            QuorumStudio studio = cast(QuorumStudio, game)
+            CodeEditorTabPane pane = studio:GetTabPane()
+            Iterator<Tab> tabs = pane:GetOpenTabIterator()
+            repeat while tabs:HasNext()
+                Tab tab = tabs:Next()
+                if tab is EditorTab
+                    EditorTab editorTab = cast(EditorTab, tab)
+                    ChangeItem(editorTab:GetTextBox(), INTERFACE_PART, options)
+                    ChangeItem(editorTab:GetBlockEditor(), INTERFACE_PART, options)
+                end
+            end
+        end
+    end
+
+    // This action changes an item's fonts, then those of its children.
+    private action ChangeItem(Item2D item, integer part, Options options)
+        if item = undefined
+            return now
+        end
+        integer itemPart = part
+        if item is CodeTextBox
+            itemPart = CODE_EDITOR_PART
+        elseif item is StudioBlockEditor
+            itemPart = BLOCKS_PART
+        end
+
+        if item is Control
+            Control control = cast(Control, item)
+            boolean changed = ChangeProperties(control:GetDefaultLayoutProperties(), itemPart)
+            Iterator<LayoutProperties> others = control:GetLayoutProperties()
+            repeat while others:HasNext()
+                if ChangeProperties(others:Next(), itemPart)
+                    changed = true
+                end
+            end
+            if item is CodeTextBox
+                control:SetFontSize(options:GetCodeEditorFontSize())
+                changed = true
+            elseif item is StudioBlockEditor
+                control:SetFontSize(options:GetBlocksFontSize())
+                StudioBlockEditor blocks = cast(StudioBlockEditor, item)
+                blocks:RegenerateBlocks()
+                changed = true
+            end
+            if changed
+                control:RequestLayout()
+            end
+        end
+
+        Array<Item2D> children = item:GetChildren()
+        integer i = 0
+        repeat while i < children:GetSize()
+            ChangeItem(children:Get(i), itemPart, options)
+            i = i + 1
+        end
+
+        // A closed menu's items aren't its children or in a layer.
+        if item is MenuItem
+            MenuItem menuItem = cast(MenuItem, item)
+            Iterator<MenuItem> subItems = menuItem:GetMenuItems()
+            repeat while subItems:HasNext()
+                ChangeItem(subItems:Next(), itemPart, options)
+            end
+        end
+    end
+
+    /*
+        This action gives layout properties the new font of a part of
+        Studio, when their font is that part's old font. The font is changed
+        in place, since controls such as text boxes keep the same font too.
+    */
+    private action ChangeProperties(LayoutProperties properties, integer part) returns boolean
+        if properties = undefined
+            return false
+        end
+        Font font = properties:GetFont()
+        if font = undefined
+            return false
+        end
+        text oldName = oldInterfaceFont
+        text newName = newInterfaceFont
+        if part = CODE_EDITOR_PART
+            oldName = oldCodeEditorFont
+            newName = newCodeEditorFont
+        elseif part = BLOCKS_PART
+            oldName = oldBlocksFont
+            newName = newBlocksFont
+        end
+        if oldName = newName or font:GetName() not= oldName or not font:IsFontAvailable(newName)
+            return false
+        end
+        font:LoadFont(newName)
+        properties:SetRenderingFlag(true)
+        return true
+    end
+end

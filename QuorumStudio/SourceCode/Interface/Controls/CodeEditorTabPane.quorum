@@ -329,6 +329,86 @@ end
         end
     end
 
+    /*
+        This action gives every open tab its icon again from the current
+        theme. Light and dark mode use different pictures, and a tab keeps
+        the one it was made with. QuorumStudio:ApplyColorMode calls it.
+    */
+    action RefreshTabIcons
+        Iterator<Tab> tabs = openTabs:GetValueIterator()
+        repeat while tabs:HasNext()
+            Tab tab = tabs:Next()
+            if tab is EditorTab
+                EditorTab edit = cast(EditorTab, tab)
+                tab:SetIcon(GetThemeQuorumIcon(IsProjectMainFile(edit:GetFile())))
+            elseif tab is SpreadsheetTab
+                SpreadsheetTab sheetTab = cast(SpreadsheetTab, tab)
+                tab:SetIcon(resources:GetFileTypeIcon(sheetTab:GetFile()))
+            elseif tab is VisualEditorTab
+                VisualEditorTab sceneTab = cast(VisualEditorTab, tab)
+                tab:SetIcon(resources:GetFileTypeIcon(sceneTab:GetFile()))
+            elseif tab is ModelPreviewTab
+                ModelPreviewTab modelTab = cast(ModelPreviewTab, tab)
+                tab:SetIcon(resources:GetFileTypeIcon(modelTab:GetFile()))
+            end
+        end
+    end
+
+    /*
+        This action has every open code editor styled again, so its code
+        takes the current theme's colors. Each editor is marked to be parsed
+        again, which styles it when it is shown (BuildManager parses the
+        shown tab); a text editor's caret and breakpoint colors change at
+        once. QuorumStudio:ApplyColorMode calls it.
+    */
+    action RefreshEditorColors
+        Iterator<Tab> tabs = openTabs:GetValueIterator()
+        repeat while tabs:HasNext()
+            Tab tab = tabs:Next()
+            if tab is EditorTab
+                EditorTab edit = cast(EditorTab, tab)
+                edit:SetIsParseDirty(true)
+                CodeTextBox box = edit:GetTextBox()
+                if box not= undefined
+                    box:RefreshThemeColors()
+                end
+            end
+        end
+    end
+
+    // Whether a file is the program start of one of the open projects.
+    private action IsProjectMainFile(File file) returns boolean
+        if file = undefined
+            return false
+        end
+        GameStateManager manager
+        QuorumStudio studio = cast(QuorumStudio, manager:GetGame())
+        ProjectManager projects = studio:GetProjectManager()
+        Iterator<QuorumProject> iterator = projects:GetIterator()
+        repeat while iterator:HasNext()
+            QuorumProject project = iterator:Next()
+            if project:IsMainFile(file)
+                return true
+            end
+        end
+        return false
+    end
+
+    // A Quorum file's tab icon in the current theme, as a new tab gets.
+    private action GetThemeQuorumIcon(boolean isMain) returns Icon
+        GameStateManager themeState
+        OptionsConstants iconConstants
+        InterfaceOptions io = themeState:GetInterfaceOptions()
+        text logo = io:GetCustomProperty(iconConstants:QUORUM_FILE_ICON)
+        if isMain
+            logo = io:GetCustomProperty(iconConstants:QUORUM_MAIN_FILE_ICON)
+        end
+        Texture texture = resources:GetTexture(logo)
+        Icon icon
+        icon:Load(texture)
+        return icon
+    end
+
     private action OpenQuorumFileTab(File file) returns EditorTab
         EditorTab returnedTab = undefined
 
@@ -401,7 +481,7 @@ end
         editor:AddFocusListener(codeEditorFocusChanged)
         
 
-        integer size = 15
+        integer size = studio:GetOptions():GetBlocksFontSize()
         editor:SetPercentageWidth(1)
         editor:SetPercentageHeight(1)
         editor:SetFontSize(size)

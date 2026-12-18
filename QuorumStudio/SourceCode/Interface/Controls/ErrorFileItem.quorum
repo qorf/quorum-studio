@@ -64,16 +64,27 @@ class ErrorFileItem is ListItem, FoldClickRow
     */
     action Setup(File value, ColorGroup mutedColor)
         file = value
-        if mutedColor not= undefined
-            detail:SetColor(mutedColor)
-        end
 
         ListChevronView view
         chevron = view
         chevron:Initialize(16, 32)
         arrow:SetView2D(chevron)
-        chevron:UseThemeColor()
+        ApplyColors(mutedColor)
         Refresh()
+    end
+
+    /*
+    This action sets the color of the row's muted details, and gives its
+    chevron the theme's color. ErrorTab:RefreshThemeColors calls it again
+    for a new light or dark mode.
+    */
+    action ApplyColors(ColorGroup mutedColor)
+        if mutedColor not= undefined
+            detail:SetColor(mutedColor)
+        end
+        if chevron not= undefined
+            chevron:UseThemeColor()
+        end
     end
 
     action GetFile returns File

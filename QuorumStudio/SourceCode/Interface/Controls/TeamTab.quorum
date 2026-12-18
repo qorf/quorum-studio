@@ -222,17 +222,10 @@ class TeamTab is Tab
         teamPanel:SetLayout(flow)
         // The header sits on the list's own background, so the tab reads as
         // one dark (or light) area, not a gray bar above the list.
-        GameStateManager themeState
-        InterfaceOptions themeOptions = themeState:GetInterfaceOptions()
-        if themeOptions not= undefined
-            ColorGroup listBackground = themeOptions:GetBackgroundColor("List")
-            if listBackground not= undefined
-                ControlShaderView panelView
-                panelView:Initialize()
-                teamPanel:SetView2D(panelView)
-                teamPanel:SetBackgroundColor(listBackground)
-            end
-        end
+        ControlShaderView panelView
+        panelView:Initialize()
+        teamPanel:SetView2D(panelView)
+        ApplyPanelBackground()
 
         // The header: the list's description says the same words, so
         // screen readers hear them when the list gets focus, and the
@@ -296,6 +289,8 @@ class TeamTab is Tab
         // The marks use the theme's Git colors, as the editor's change marks
         // do. Untracked files get a ring: git isn't saving them yet.
         OptionsConstants optionsConstants
+        GameStateManager themeState
+        InterfaceOptions themeOptions = themeState:GetInterfaceOptions()
         ColorGroup conflictColor = undefined
         ColorGroup stagedColor = undefined
         ColorGroup notStagedColor = undefined
@@ -450,6 +445,29 @@ class TeamTab is Tab
         escapeSet:SetKeyboardInput(keys:ESCAPE)
         listTable:Add(escapeSet, cancelBehavior)
 
+        Rebuild()
+    end
+
+    // The panel's background: the list's, from the theme.
+    private action ApplyPanelBackground
+        GameStateManager themeState
+        InterfaceOptions themeOptions = themeState:GetInterfaceOptions()
+        if themeOptions = undefined
+            return now
+        end
+        ColorGroup listBackground = themeOptions:GetBackgroundColor("List")
+        if listBackground not= undefined
+            teamPanel:SetBackgroundColor(listBackground)
+        end
+    end
+
+    /*
+        This action puts the current theme's colors on the tab, for a new
+        light or dark mode (QuorumStudio:ApplyColorMode): the panel's
+        background, and the rows, which are made again from the last status.
+    */
+    action RefreshThemeColors
+        ApplyPanelBackground()
         Rebuild()
     end
 

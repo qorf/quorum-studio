@@ -1,5 +1,8 @@
 package Libraries.Development.Environment.Studio.Interface
 
+use Libraries.Development.Environment.Studio.QuorumStudio
+use Libraries.Game.Game
+use Libraries.Development.Environment.Configuration.Options
 use Libraries.Interface.Controls.Blocks.CodeEditor
 use Libraries.Interface.Controls.Blocks.CodeEditorRenderer
 use Libraries.Interface.Controls.Blocks.Block
@@ -57,6 +60,24 @@ class StudioBlockEditor is CodeEditor
         Add(cast(Gutter, statusGutter))
         // Shift+F1 on a changed block shows the change's tooltip.
         SetTooltipEnabled(true)
+    end
+
+    /*
+        This action returns the name of the blocks' font: the one chosen on
+        the Fonts tab, when one was chosen and is available, and otherwise
+        the usual fixed-width font.
+
+        Attribute: Returns The font's name.
+    */
+    action GetDefaultFontName returns text
+        GameStateManager gameState
+        Game game = gameState:GetGame()
+        if game is QuorumStudio
+            QuorumStudio studio = cast(QuorumStudio, game)
+            Options options = studio:GetOptions()
+            return options:GetBlocksFontName()
+        end
+        return parent:CodeEditor:GetDefaultFontName()
     end
 
     // The tooltip of the change on a line since the last commit.

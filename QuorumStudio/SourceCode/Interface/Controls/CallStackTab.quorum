@@ -43,6 +43,9 @@ class CallStackTab is Tab
     Resources resources = undefined
     Behaviors behaviors = undefined
     Debugger debugger = undefined
+    // The stack shown, and the build it came from, for RefreshThemeColors.
+    Array<StackFrame> shownFrames = undefined
+    BuildInformation shownInfo = undefined
     // Kept only for GetPane; the list is the tab's content now.
     BreakpointScrollPane pane
 
@@ -149,10 +152,23 @@ class CallStackTab is Tab
             callStackList:Remove(callStackList:GetSize() - 1)
         end
         allRows:Empty()
+        shownFrames = undefined
+        shownInfo = undefined
         // List:Remove doesn't redraw; recompute the scroll ratios for the
         // new length, then rebuild the visible rows.
         callStackList:Resize()
         callStackList:SetScrollPercentageY(callStackList:GetScrollPercentageY())
+    end
+
+    /*
+    This action shows the stack again in the current theme's colors, for a
+    new light or dark mode (QuorumStudio:ApplyColorMode). It does nothing
+    when no stack is shown.
+    */
+    action RefreshThemeColors
+        if shownFrames not= undefined
+            SetFrames(shownFrames, shownInfo)
+        end
     end
 
     /*
@@ -162,6 +178,8 @@ class CallStackTab is Tab
     */
     action SetFrames(Array<StackFrame> frames, BuildInformation info)
         Empty()
+        shownFrames = frames
+        shownInfo = info
         LoadIconFont()
         ColorGroup markColor = GetCurrentColor()
         ColorGroup mutedColor = GetMutedColor()

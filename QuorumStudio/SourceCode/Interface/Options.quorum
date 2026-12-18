@@ -1,4 +1,6 @@
 package Libraries.Development.Environment.Configuration
+use Libraries.Game.Graphics.Label
+use Libraries.Game.Graphics.Fonts.FontManager
 use Libraries.System.File
 use Libraries.Data.Formats.JavaScriptObjectNotation
 use Libraries.Containers.Array
@@ -70,6 +72,11 @@ class Options is ProjectListener
     constant text BAMBU_END_GCODE = "Bambu End G-code"
     constant text BAMBU_SETTINGS = "Bambu Settings"
     constant text ADAPTIVE_WALLS = "Adaptive Walls"
+    constant text INTERFACE_FONT = "Interface Font"
+    constant text CODE_EDITOR_FONT = "Code Editor Font"
+    constant text CODE_EDITOR_FONT_SIZE = "Code Editor Font Size"
+    constant text BLOCKS_FONT = "Blocks Font"
+    constant text BLOCKS_FONT_SIZE = "Blocks Font Size"
     constant text CLOSED_PROPERTIES_SECTIONS = "Closed Properties Sections"
     constant text TERRAIN_CURSOR_BEAM = "Terrain Cursor Beam"
     constant text TERRAIN_CURSOR_CROSSHAIR = "Terrain Cursor Crosshair"
@@ -124,6 +131,25 @@ class Options is ProjectListener
     text bambuSettings = ""
     // Whether prints from Studio slice with adaptive walls (3D Printing tab).
     boolean adaptiveWalls = false
+
+    /*
+        The fonts chosen on the Fonts tab, by name, such as "Arial". An
+        empty name means Quorum Studio's usual font: Fira Sans for the
+        interface, Fira Code for the code editor and Fira Mono for blocks.
+    */
+    public constant text STUDIO_FONT = ""
+    public constant integer USUAL_CODE_EDITOR_FONT_SIZE = 14
+    public constant integer USUAL_BLOCKS_FONT_SIZE = 15
+    // The folder of fonts that come with Quorum Studio.
+    constant text STUDIO_FONTS_FOLDER = "Resources/Fonts"
+    // The code editor's usual font, one of the fonts in that folder.
+    public constant text USUAL_CODE_EDITOR_FONT = "FiraCode-Retina"
+    boolean addedStudioFonts = false
+    text interfaceFont = STUDIO_FONT
+    text codeEditorFont = STUDIO_FONT
+    integer codeEditorFontSize = USUAL_CODE_EDITOR_FONT_SIZE
+    text blocksFont = STUDIO_FONT
+    integer blocksFontSize = USUAL_BLOCKS_FONT_SIZE
     number blocksHeightScaling = 1
     number blocksScopeWidthScaling = 1
 
@@ -533,6 +559,159 @@ action GetBlocksScopeWidthScaling returns number
         adaptiveWalls = value
     end
 
+    /*
+        This action returns the font chosen for menus, tabs, trees, dialogs
+        and the rest of the interface.
+
+        Attribute: Returns The font's name, or STUDIO_FONT for the usual one.
+    */
+    action GetInterfaceFont returns text
+        return interfaceFont
+    end
+
+    /*
+        This action sets the font for menus, tabs, trees, dialogs and the
+        rest of the interface. Quorum Studio uses it when it next starts.
+
+        Attribute: Parameter name The font's name, or STUDIO_FONT for the usual one.
+    */
+    action SetInterfaceFont(text name)
+        interfaceFont = name
+    end
+
+    /*
+        This action returns the font chosen for the code editor.
+
+        Attribute: Returns The font's name, or STUDIO_FONT for the usual one.
+    */
+    action GetCodeEditorFont returns text
+        return codeEditorFont
+    end
+
+    /*
+        This action sets the font for the code editor. Quorum Studio uses it
+        when it next starts.
+
+        Attribute: Parameter name The font's name, or STUDIO_FONT for the usual one.
+    */
+    action SetCodeEditorFont(text name)
+        codeEditorFont = name
+    end
+
+    /*
+        This action returns the code editor's font size, before the
+        interface is zoomed.
+
+        Attribute: Returns The size.
+    */
+    action GetCodeEditorFontSize returns integer
+        return codeEditorFontSize
+    end
+
+    /*
+        This action sets the code editor's font size, before the interface
+        is zoomed. Quorum Studio uses it when it next starts.
+
+        Attribute: Parameter size The size.
+    */
+    action SetCodeEditorFontSize(integer size)
+        codeEditorFontSize = size
+    end
+
+    /*
+        This action returns the font chosen for blocks.
+
+        Attribute: Returns The font's name, or STUDIO_FONT for the usual one.
+    */
+    action GetBlocksFont returns text
+        return blocksFont
+    end
+
+    /*
+        This action sets the font for blocks. Quorum Studio uses it when it
+        next starts.
+
+        Attribute: Parameter name The font's name, or STUDIO_FONT for the usual one.
+    */
+    action SetBlocksFont(text name)
+        blocksFont = name
+    end
+
+    /*
+        This action returns the blocks' font size, before the interface is
+        zoomed.
+
+        Attribute: Returns The size.
+    */
+    action GetBlocksFontSize returns integer
+        return blocksFontSize
+    end
+
+    /*
+        This action sets the blocks' font size, before the interface is
+        zoomed. Quorum Studio uses it when it next starts.
+
+        Attribute: Parameter size The size.
+    */
+    action SetBlocksFontSize(integer size)
+        blocksFontSize = size
+    end
+
+    /*
+        This action makes the fonts that come with Quorum Studio findable by
+        name, then sets the interface font chosen on the Fonts tab, if one
+        was chosen. Quorum Studio calls it once, after reading its options
+        and before making its windows.
+    */
+    action ApplyFonts
+        GameStateManager manager
+        FontManager fonts = manager:GetFontManager()
+        if not addedStudioFonts
+            File folder
+            folder:SetPath(STUDIO_FONTS_FOLDER)
+            fonts:AddFontFolder(folder)
+            addedStudioFonts = true
+        end
+        if interfaceFont = STUDIO_FONT
+            fonts:SetDefaultFontName(undefined)
+        else
+            fonts:SetDefaultFontName(interfaceFont)
+        end
+    end
+
+    /*
+        This action returns the name of the font the code editor uses: the
+        one chosen on the Fonts tab, when one was chosen and is available,
+        and otherwise Fira Code, which comes with Quorum Studio.
+
+        Attribute: Returns The font's name.
+    */
+    action GetCodeEditorFontName returns text
+        GameStateManager manager
+        FontManager fonts = manager:GetFontManager()
+        if codeEditorFont not= STUDIO_FONT and fonts:IsFontAvailable(codeEditorFont)
+            return codeEditorFont
+        end
+        return USUAL_CODE_EDITOR_FONT
+    end
+
+    /*
+        This action returns the name of the font blocks use: the one chosen
+        on the Fonts tab, when one was chosen and is available, and otherwise
+        the usual fixed-width font.
+
+        Attribute: Returns The font's name.
+    */
+    action GetBlocksFontName returns text
+        GameStateManager manager
+        FontManager fonts = manager:GetFontManager()
+        if blocksFont not= STUDIO_FONT and fonts:IsFontAvailable(blocksFont)
+            return blocksFont
+        end
+        Label usual
+        return usual:GetDefaultMonospaceFontName()
+    end
+
     action OpenedProject(QuorumProject project)
         File file = project:GetPropertiesLocation()
         if file not= undefined
@@ -763,6 +942,11 @@ action GetBlocksScopeWidthScaling returns number
         notation:Add(BAMBU_END_GCODE, bambuEndGcode)
         notation:Add(BAMBU_SETTINGS, bambuSettings)
         notation:Add(ADAPTIVE_WALLS, adaptiveWalls)
+        notation:Add(INTERFACE_FONT, interfaceFont)
+        notation:Add(CODE_EDITOR_FONT, codeEditorFont)
+        notation:Add(CODE_EDITOR_FONT_SIZE, codeEditorFontSize)
+        notation:Add(BLOCKS_FONT, blocksFont)
+        notation:Add(BLOCKS_FONT_SIZE, blocksFontSize)
         notation:Add(BLOCKS_HEIGHT_SCALING, blocksHeightScaling)
         notation:Add(BLOCKS_SCOPE_WIDTH_SCALING, blocksScopeWidthScaling)
         notation:Add(TERRAIN_CURSOR_BEAM, terrainCursorSettings:IsShowingBeam())
@@ -1067,6 +1251,26 @@ if object:IsNumber()
         elseif key = ADAPTIVE_WALLS
             if object:IsBoolean()
                 adaptiveWalls = object:GetBoolean()
+            end
+        elseif key = INTERFACE_FONT
+            if object:IsText()
+                interfaceFont = object:GetText()
+            end
+        elseif key = CODE_EDITOR_FONT
+            if object:IsText()
+                codeEditorFont = object:GetText()
+            end
+        elseif key = CODE_EDITOR_FONT_SIZE
+            if object:IsInteger()
+                codeEditorFontSize = object:GetInteger()
+            end
+        elseif key = BLOCKS_FONT
+            if object:IsText()
+                blocksFont = object:GetText()
+            end
+        elseif key = BLOCKS_FONT_SIZE
+            if object:IsInteger()
+                blocksFontSize = object:GetInteger()
             end
         elseif key = CLOSED_PROPERTIES_SECTIONS
             if not object:IsEmpty()

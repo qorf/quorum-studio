@@ -3,6 +3,11 @@ package Libraries.Development.Environment.Studio
 use Libraries.Game.Game
 use Libraries.Interface.Controls.ScrollPane
 use Libraries.Development.Environment.Projects.ProjectTree
+use Libraries.Development.Environment.Projects.ProjectTreeItem
+use Libraries.Development.Environment.Projects.ProjectView
+use Libraries.Development.Environment.Projects.QuorumProjectView
+use Libraries.Development.Environment.Projects.Quorum.QuorumProject
+use Libraries.Interface.Controls.TreeItem
 use Libraries.Interface.Controls.TabPane
 use Libraries.Interface.Controls.TextBox
 use Libraries.Interface.Item2D
@@ -142,6 +147,7 @@ class QuorumStudio is Game, FocusListener, ScanListener, ResizeListener
     number tempXOffset = 0
 
     Options options
+    StudioFontChanger startingFonts
     File projectsFolder
     Resources resources
     Behaviors behaviors
@@ -360,27 +366,81 @@ class QuorumStudio is Game, FocusListener, ScanListener, ResizeListener
         sceneIconFont:LoadFont(sceneIconFile)
         sceneIconFont:SetSize(32)
 
-        GameStateManager themeState
-        InterfaceOptions options = themeState:GetInterfaceOptions()
-        if options not= undefined
-            OptionsConstants optionsConstants
-            SceneTreeItem kinds
-            ColorGroup cameraColor = options:GetColorProperty(optionsConstants:SCENE_TREE_CAMERA_COLOR)
-            ColorGroup modelColor = options:GetColorProperty(optionsConstants:SCENE_TREE_MODEL_COLOR)
-            ColorGroup terrainColor = options:GetColorProperty(optionsConstants:SCENE_TREE_TERRAIN_COLOR)
-            ColorGroup lightColor = options:GetColorProperty(optionsConstants:SCENE_TREE_LIGHT_COLOR)
-            sceneTree:SetKindColor(kinds:KIND_LAYER, cameraColor)
-            sceneTree:SetKindColor(kinds:KIND_CAMERA, cameraColor)
-            sceneTree:SetKindColor(kinds:KIND_MODEL, modelColor)
-            sceneTree:SetKindColor(kinds:KIND_IMAGE, modelColor)
-            sceneTree:SetKindColor(kinds:KIND_TERRAIN, terrainColor)
-            sceneTree:SetKindColor(kinds:KIND_LIGHT, lightColor)
-            sceneTree:SetKindColor(kinds:KIND_SOUND, lightColor)
-        end
+        ApplySceneTreeColors()
         sceneTree:SetIconFont(sceneIconFont)
 
         SceneTreePopupMenu sceneRowMenu
         sceneTree:SetRowPopupMenu(sceneRowMenu)
+    end
+
+    // The Scene tab's icon colors for each kind of row, from the theme.
+    // SetKindColor draws the tree again, so a new theme shows at once.
+    private action ApplySceneTreeColors
+        GameStateManager themeState
+        InterfaceOptions themeOptions = themeState:GetInterfaceOptions()
+        if themeOptions = undefined
+            return now
+        end
+        OptionsConstants optionsConstants
+        SceneTreeItem kinds
+        ColorGroup cameraColor = themeOptions:GetColorProperty(optionsConstants:SCENE_TREE_CAMERA_COLOR)
+        ColorGroup modelColor = themeOptions:GetColorProperty(optionsConstants:SCENE_TREE_MODEL_COLOR)
+        ColorGroup terrainColor = themeOptions:GetColorProperty(optionsConstants:SCENE_TREE_TERRAIN_COLOR)
+        ColorGroup lightColor = themeOptions:GetColorProperty(optionsConstants:SCENE_TREE_LIGHT_COLOR)
+        sceneTree:SetKindColor(kinds:KIND_LAYER, cameraColor)
+        sceneTree:SetKindColor(kinds:KIND_CAMERA, cameraColor)
+        sceneTree:SetKindColor(kinds:KIND_MODEL, modelColor)
+        sceneTree:SetKindColor(kinds:KIND_IMAGE, modelColor)
+        sceneTree:SetKindColor(kinds:KIND_TERRAIN, terrainColor)
+        sceneTree:SetKindColor(kinds:KIND_LIGHT, lightColor)
+        sceneTree:SetKindColor(kinds:KIND_SOUND, lightColor)
+    end
+
+    /*
+        This action shows a new light or dark mode at once, without a
+        restart. The theme goes to every control, which takes its colors
+        from it as it loads. The parts of Studio that copied a color or
+        picked an icon when they were made then take the new ones.
+        QuorumStudioPropertiesDialog calls it when OK changes the mode.
+    */
+    action ApplyColorMode
+        options:SetInterfaceOptions()
+
+        // Icons: the Project Tree's rows and the editor tabs pick their
+        // pictures when made, and light and dark use different ones. The
+        // rows are kept and only their icons change: building the tree again
+        // read every folder from the disk, which froze the window for
+        // seconds in a profile.
+        RefreshProjectTreeIcons()
+        codeTabs:RefreshTabIcons()
+
+        // Colors copied in when a part was made.
+        toolbar:RefreshThemeColors()
+        menu:RefreshThemeLayout()
+        ApplySceneTreeColors()
+        outputWindow:RefreshThemeColors()
+
+        // Code: each open editor is styled again with the new colors.
+        codeTabs:RefreshEditorColors()
+    end
+
+    // Each open project's rows in the Project Tree take the theme's icons.
+    private action RefreshProjectTreeIcons
+        Iterator<TreeItem> projectRows = projectTree:GetTreeItems()
+        repeat while projectRows:HasNext()
+            TreeItem projectRow = projectRows:Next()
+            if projectRow is ProjectTreeItem
+                ProjectTreeItem header = cast(ProjectTreeItem, projectRow)
+                QuorumProject rowProject = header:GetProject()
+                if rowProject not= undefined
+                    ProjectView view = rowProject:GetProjectView()
+                    if view is QuorumProjectView
+                        QuorumProjectView quorumView = cast(QuorumProjectView, view)
+                        quorumView:RefreshIcons(projectRow)
+                    end
+                end
+            end
+        end
     end
 
     action GetSceneTree returns SceneTree
@@ -506,6 +566,8 @@ class QuorumStudio is Game, FocusListener, ScanListener, ResizeListener
 
         Load()
         SetupInterface()
+        // Controls made before the options were read take the chosen fonts.
+        startingFonts:ChangeFonts(options)
         integer width = options:GetWidth()
         integer height = options:GetHeight()
         number size = options:GetInterfaceScale()
@@ -833,8 +895,11 @@ editorPartitionTable:Add(dragContinueSet, editorDrag)
     end
 
     action Load
+        // The fonts controls made so far use, before the options choose others.
+        startingFonts:RememberFonts(options)
         //load the user's settings
         options:Read()
+        options:ApplyFonts()
 
         me:projectsFolder = options:GetProjectsFolder()
         if not projectsFolder:Exists()

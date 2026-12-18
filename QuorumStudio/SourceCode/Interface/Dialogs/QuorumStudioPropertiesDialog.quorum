@@ -1,5 +1,6 @@
 package Libraries.Development.Environment.Studio.Interface
 
+use Libraries.Development.Environment.Studio.StudioFontChanger
 use Libraries.Interface.Controls.Dialog
 use Libraries.Interface.Layouts.FlowLayout
 use Libraries.Interface.Controls.TabPane
@@ -24,6 +25,7 @@ use Libraries.Development.Environment.Studio.Behaviors.EmptyTextFieldBehavior
 use Libraries.Interface.Controls.TextBox
 use Libraries.Interface.Selections.TabPaneSelection
 use Libraries.Game.GameStateManager
+use Libraries.Game.Graphics.Fonts.FontManager
 use Libraries.Development.Environment.Studio.QuorumStudio
 use Libraries.Development.Environment.Configuration.Options
 use Libraries.Development.Environment.Projects.Credentials
@@ -73,6 +75,21 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
     TextField glowWidthField = undefined
     TextField topFadeField = undefined
     TextField crosshairOpacityField = undefined
+
+    // The Fonts tab: a font for the interface, the code editor and blocks.
+    ComboBox interfaceFontBox = undefined
+    ComboBox codeEditorFontBox = undefined
+    TextField codeEditorSizeField = undefined
+    ComboBox blocksFontBox = undefined
+    TextField blocksSizeField = undefined
+    // The fonts on this computer and those that come with Quorum Studio, by
+    // name, in alphabetical order.
+    Array<text> fontNames
+    // The first choice in each font box: Quorum Studio's usual font.
+    constant text USUAL_FONT_CHOICE = "Quorum Studio's usual font"
+    constant integer SMALLEST_FONT_SIZE = 8
+    constant integer LARGEST_FONT_SIZE = 48
+    constant integer FONT_SIZE_PAGE_STEP = 4
 
     // The 3D Printing tab: the printer, and Bambu's own files.
     ComboBox printerBox = undefined
@@ -130,14 +147,19 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
         tabPane:SetViewAreaLayout(tabLayout)
         tabPane:SetPercentageWidth(1.0)
         tabPane:SetVerticalLayoutMode(viewProperties:FILL)
+        // Most used tabs first.
         tabPane:Add(CreateGeneralTab())
+        tabPane:Add(CreateFontsTab())
         tabPane:Add(CreateSceneEditorTab())
         tabPane:Add(CreatePrintingTab())
         Add(tabPane)
+        // The tab row draws the dialog's sides beside the tabs.
+        ShowTabPaneEdges(tabPane)
         Load()
     end
 
     action Save
+        text previousMode = options:GetColorMode()
         if lightModeButton:GetToggleState()
             options:SetToLightMode()
         else
@@ -238,6 +260,24 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
         options:SetBambuEndGcode(bambuEndField:GetText())
         options:SetBambuSettings(bambuSettingsField:GetText())
         options:SetAdaptiveWalls(adaptiveWallsCheckbox:GetToggleState())
+
+        // The controls already made change to the new fonts now.
+        StudioFontChanger changer
+        changer:RememberFonts(options)
+        options:SetInterfaceFont(ChosenFont(interfaceFontBox))
+        options:SetCodeEditorFont(ChosenFont(codeEditorFontBox))
+        options:SetCodeEditorFontSize(ReadFontSize(codeEditorSizeField, options:USUAL_CODE_EDITOR_FONT_SIZE))
+        options:SetBlocksFont(ChosenFont(blocksFontBox))
+        options:SetBlocksFontSize(ReadFontSize(blocksSizeField, options:USUAL_BLOCKS_FONT_SIZE))
+        options:ApplyFonts()
+        changer:ChangeFonts(options)
+
+        // A new color mode shows now, not after a restart.
+        if options:GetColorMode() not= previousMode
+            GameStateManager modeState
+            QuorumStudio modeStudio = cast(QuorumStudio, modeState:GetGame())
+            modeStudio:ApplyColorMode()
+        end
     end
 
     action Load
@@ -309,6 +349,12 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
         adaptiveWallsCheckbox:SetToggleState(options:IsAdaptiveWalls())
         printerBox:Select(printerIndex)
         ShowPrinter()
+
+        ShowFont(interfaceFontBox, options:GetInterfaceFont())
+        ShowFont(codeEditorFontBox, options:GetCodeEditorFont())
+        codeEditorSizeField:SetText("" + options:GetCodeEditorFontSize())
+        ShowFont(blocksFontBox, options:GetBlocksFont())
+        blocksSizeField:SetText("" + options:GetBlocksFontSize())
     end
 
     action IsInitialized returns boolean
@@ -380,6 +426,123 @@ class QuorumStudioPropertiesDialog is Dialog, MouseWheelListener, ComboBoxListen
         tab:SetFocusTarget(lightModeButton)
         tab:SetRelatedItem(page)
         return tab
+    end
+
+    /*
+        The Fonts tab: the font for the interface, and the font and size for
+        the code editor and for blocks. They change when Ok is pressed.
+    */
+    private action CreateFontsTab returns Tab
+        Tab tab
+        tab:SetName("Fonts")
+        tab:DisplayCloseButton(false)
+
+        StackedRowPage page
+        page:LeftAlignContent()
+        ApplyDefaultStyleToPage(page)
+        page:SetPixelHeight(0)
+        page:SetSkipLabelsInFocus(true)
+
+        FindFontNames()
+
+        Grouping interfaceCard = page:AddGrouping("Interface Font")
+        interfaceCard:SetTitle("Interface")
+        interfaceCard:AddLabel("Menus, tabs, trees, dialogs and the console.")
+        interfaceCard:AddLabel("Interface Font")
+        interfaceFontBox = interfaceCard:AddComboBox("Interface Font", fontNames)
+
+        Grouping codeCard = page:AddGrouping("Code Editor Font")
+        codeCard:SetTitle("Code Editor")
+        codeCard:AddLabel("Code Editor Font")
+        codeEditorFontBox = codeCard:AddComboBox("Code Editor Font", fontNames)
+        codeCard:AddLabel("Code Editor Font Size")
+        codeEditorSizeField = AddSlider(codeCard, "Code Editor Font Size", "The code editor's font size, before zooming", SMALLEST_FONT_SIZE, LARGEST_FONT_SIZE, 1, FONT_SIZE_PAGE_STEP)
+
+        Grouping blocksCard = page:AddGrouping("Blocks Font")
+        blocksCard:SetTitle("Blocks")
+        blocksCard:AddLabel("Blocks Font")
+        blocksFontBox = blocksCard:AddComboBox("Blocks Font", fontNames)
+        blocksCard:AddLabel("Blocks Font Size")
+        blocksSizeField = AddSlider(blocksCard, "Blocks Font Size", "The blocks' font size, before zooming", SMALLEST_FONT_SIZE, LARGEST_FONT_SIZE, 1, FONT_SIZE_PAGE_STEP)
+
+        Grouping restartCard = page:AddGrouping("Fonts Restart")
+        restartCard:AddLabel("Some windows, such as other dialogs, change fonts the next time Quorum Studio starts.")
+
+        Grouping buttonGroup = page:AddGrouping("Confirm")
+        Button cancelButton = buttonGroup:AddButton("Cancel")
+        Button okayButton = buttonGroup:AddButton("Ok")
+        okayButton:SetInterfaceOptionsKey("DialogAcceptButton")
+        buttonGroup:PositionFromBottom()
+        cancelButton:SetBehavior(cancelBehavior)
+        okayButton:SetBehavior(okBehavior)
+
+        tab:SetFocusTarget(interfaceFontBox)
+        tab:SetRelatedItem(page)
+        return tab
+    end
+
+    /*
+        This action fills the list of fonts for the font boxes: Quorum
+        Studio's usual font first, then every font found, by name, in
+        alphabetical order, each once.
+    */
+    private action FindFontNames
+        fontNames:Empty()
+        GameStateManager manager
+        FontManager fonts = manager:GetFontManager()
+        Array<File> files = fonts:GetAvailableFonts()
+        Array<text> names
+        integer i = 0
+        repeat while i < files:GetSize()
+            File file = files:Get(i)
+            text name = file:GetNameNoExtension()
+            if not names:Has(name)
+                names:Add(name)
+            end
+            i = i + 1
+        end
+        names:Sort()
+        fontNames:Add(USUAL_FONT_CHOICE)
+        i = 0
+        repeat while i < names:GetSize()
+            fontNames:Add(names:Get(i))
+            i = i + 1
+        end
+    end
+
+    /*
+        This action selects a font in a font box, or Quorum Studio's usual
+        font when the font isn't in the list.
+    */
+    private action ShowFont(ComboBox box, text name)
+        integer index = 0
+        if name not= options:STUDIO_FONT
+            index = fontNames:GetFirstLocation(name)
+            if index < 0
+                index = 0
+            end
+        end
+        box:Select(index)
+    end
+
+    // This action returns the font chosen in a font box, as Options keeps it.
+    private action ChosenFont(ComboBox box) returns text
+        if box:GetSelectedIndex() <= 0
+            return options:STUDIO_FONT
+        end
+        return box:GetSelectedItem()
+    end
+
+    // This action returns a font size from a field, kept between the
+    // smallest and largest sizes, or a fallback if it isn't a number.
+    private action ReadFontSize(TextField field, integer fallback) returns integer
+        integer size = ReadWhole(field, fallback)
+        if size < SMALLEST_FONT_SIZE
+            return SMALLEST_FONT_SIZE
+        elseif size > LARGEST_FONT_SIZE
+            return LARGEST_FONT_SIZE
+        end
+        return size
     end
 
     /*

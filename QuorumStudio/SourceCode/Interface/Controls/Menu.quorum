@@ -32,6 +32,8 @@ use Libraries.Interface.Behaviors.Controls.SpreadsheetKeyBehavior
 use Libraries.Interface.Behaviors.Controls.SpreadsheetMenuBehavior
 
 class Menu is MenuBar, SelectionListener
+    // The titles on the bar, for RefreshThemeLayout.
+    Array<MenuItem> titleItems = undefined
     KeyboardEvent keys
     MenuItem fileMenu
     MenuItem editMenu
@@ -140,15 +142,29 @@ class Menu is MenuBar, SelectionListener
         menuItems:Add(teamMenu)
         menuItems:Add(windowsMenu)
         menuItems:Add(helpMenu)
+        titleItems = menuItems
         InsetTitles(menuItems)
         Add(menuItems)
         SetSelectingState(false)
         SetDefaultPopupShortcut()
     end
 
+    /*
+        This action spaces the menu titles for the current theme, for a new
+        light or dark mode (QuorumStudio:ApplyColorMode). Light mode's
+        titles sit inside the bar; dark mode's don't.
+    */
+    action RefreshThemeLayout
+        if titleItems = undefined
+            return now
+        end
+        InsetTitles(titleItems)
+        RequestLayout()
+    end
+
     // Light mode's titles sit inside the bar: the theme's top and
     // bottom margins keep a title's hover and open tint clear of the
-    // bar's bottom line. A theme without them (dark mode) changes nothing.
+    // bar's bottom line. A theme without them (dark mode) gets none.
     private action InsetTitles(Array<MenuItem> titles)
         GameStateManager gameState
         InterfaceOptions options = gameState:GetInterfaceOptions()
@@ -158,8 +174,11 @@ class Menu is MenuBar, SelectionListener
         OptionsConstants const
         number topInset = options:GetNumberProperty(const:MENU_TITLE_TOP_INSET)
         number bottomInset = options:GetNumberProperty(const:MENU_TITLE_BOTTOM_INSET)
+        // No insets in this theme: none, which also takes away a light
+        // theme's after a switch to dark mode.
         if topInset:IsNotANumber() or bottomInset:IsNotANumber()
-            return now
+            topInset = 0
+            bottomInset = 0
         end
         integer counter = 0
         repeat while counter < titles:GetSize()

@@ -26,6 +26,10 @@ use Libraries.System.File
 use Libraries.Development.Environment.Studio.Mobile.SendProgress
 
 class OutputTab is Tab
+    // The send button and the input's ">" prompt, whose colors come from the
+    // theme (RefreshThemeColors).
+    Button sendButton = undefined
+    Label inputPrompt = undefined
     TextBox box = undefined
     // Console text waiting for the next Update. Run and Debug add to it from
     // their reader threads while Update takes from it on the main thread.
@@ -220,9 +224,6 @@ class OutputTab is Tab
         // Font Awesome's arrow-up (f062).
         arrow = arrow:GetUnicodeValue(61538)
 
-        GameStateManager gameState
-        InterfaceOptions options = gameState:GetInterfaceOptions()
-
         Button sendButtonOutputPane
         LayoutProperties buttonProperties = sendButtonOutputPane:GetDefaultLayoutProperties()
         buttonProperties:SetHorizontalLayoutMode(buttonProperties:STANDARD)
@@ -236,8 +237,7 @@ class OutputTab is Tab
         sendButtonOutputPane:SetFont(iconFont)
         sendButtonOutputPane:SetFontSize(14)
         sendButtonOutputPane:SetLabelText(arrow)
-        sendButtonOutputPane:SetBackgroundColor(options:GetSelectionColor())
-        sendButtonOutputPane:SetFontColor(options:GetSelectionFontColor())
+        sendButton = sendButtonOutputPane
         sendButtonOutputPane:SetBorderThickness(0)
         sendButtonOutputPane:SetTopLeftRounding(1.0)
         sendButtonOutputPane:SetTopRightRounding(1.0)
@@ -280,12 +280,8 @@ class OutputTab is Tab
         // The accent blue (the buttons' accent line), lighter than the
         // selection color on the dark field. A theme without it keeps the
         // selection color.
-        ColorGroup promptColor = options:GetTopAccentColor(options:BUTTON)
-        if promptColor = undefined
-            promptColor = options:GetSelectionColor()
-        end
-        prompt:SetFontColor(promptColor)
-        prompt:SetColor(promptColor)
+        inputPrompt = prompt
+        RefreshThemeColors()
         prompt:SetLeftMargin(12)
         prompt:SetRightMargin(6)
         prompt:SetAccessibilityCode(prompt:parent:Item:NOT_ACCESSIBLE)
@@ -349,5 +345,33 @@ class OutputTab is Tab
     (OutputEditorTabPane), so closing one keeps it whole.
     */
     action Dispose
+    end
+
+    /*
+        This action puts the current theme's colors on the send button and
+        the input's prompt. Setup calls it, and so does
+        QuorumStudio:ApplyColorMode for a new light or dark mode.
+    */
+    action RefreshThemeColors
+        GameStateManager gameState
+        InterfaceOptions options = gameState:GetInterfaceOptions()
+        if options = undefined
+            return now
+        end
+        if sendButton not= undefined
+            sendButton:SetBackgroundColor(options:GetSelectionColor())
+            sendButton:SetFontColor(options:GetSelectionFontColor())
+        end
+        if inputPrompt not= undefined
+            // The accent blue (the buttons' accent line), lighter than the
+            // selection color on the dark field. A theme without it keeps
+            // the selection color.
+            ColorGroup promptColor = options:GetTopAccentColor(options:BUTTON)
+            if promptColor = undefined
+                promptColor = options:GetSelectionColor()
+            end
+            inputPrompt:SetFontColor(promptColor)
+            inputPrompt:SetColor(promptColor)
+        end
     end
 end

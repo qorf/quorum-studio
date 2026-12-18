@@ -7,6 +7,8 @@ use Libraries.Development.Environment.Studio.Behaviors.Behaviors
 use Libraries.Development.Environment.Studio.Behaviors.FoldClickBehavior
 use Libraries.Language.Debug.Debugger
 use Libraries.Containers.HashTable
+use Libraries.Containers.Iterator
+use Libraries.Containers.Array
 use Libraries.Interface.Layouts.LayoutProperties
 use Libraries.Interface.Controls.List
 use Libraries.Interface.Controls.ListItem
@@ -162,6 +164,27 @@ class ErrorTab is Tab
             errorList:Remove(errorList:GetSize() - 1)
         end
         fileItems:Empty()
+    end
+
+    /*
+    This action puts the current theme's colors on every row, shown or
+    folded away, for a new light or dark mode
+    (QuorumStudio:ApplyColorMode).
+    */
+    action RefreshThemeColors
+        ColorGroup markColor = GetMarkColor()
+        ColorGroup mutedColor = GetMutedColor()
+        Iterator<ErrorFileItem> files = fileItems:GetValueIterator()
+        repeat while files:HasNext()
+            ErrorFileItem fileItem = files:Next()
+            fileItem:ApplyColors(mutedColor)
+            Array<ErrorItem> rows = fileItem:GetRows()
+            integer index = 0
+            repeat while index < rows:GetSize()
+                rows:Get(index):ApplyColors(markColor, mutedColor)
+                index = index + 1
+            end
+        end
     end
 
     action AddError(CompilerError error)

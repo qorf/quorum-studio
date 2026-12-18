@@ -1,5 +1,6 @@
 package Libraries.Development.Environment.Studio.Interface
 
+use Libraries.Development.Environment.Configuration.Options
 use Libraries.Interface.Controls.TextBox
 use Libraries.Language.Compile.Symbol.SymbolTable
 use Libraries.Development.Environment.Studio.Build.BuildManager
@@ -303,22 +304,39 @@ class CodeTextBox is TextBox, SelectionListener, BreakpointListener, GutterListe
         UpdateColors()
         Item item = selection:GetItem()
         if item:GetHashCode() = me:GetHashCode()
-            integer caret = GetCaretPosition()
-            boolean value1 = RemoveTextStyle(CARET_STYLE)
+            PlaceCaretHighlight()
+        end
+    end
 
-            // A breakpoint's line has no tint of its own, so the
-            // caret's line is highlighted there too.
-            boolean hasDebuggerLine = HasTextStyle(DEBUGGER_STYLE)
-            if not hasDebuggerLine
-                ColoredHighlight caretHighlight
-                caretHighlight:SetColor(caretColor)
-                caretHighlight:SetLineHighlight(true)
-                caretHighlight:SetRenderPriority(-1)
-                TextStyle caretStyle
-                caretStyle:SetIndex(caret)
-                caretStyle:SetHighlight(caretHighlight)
-                AddTextStyle(CARET_STYLE, caretStyle)
-            end
+    // The tint on the caret's line, in caretColor.
+    private action PlaceCaretHighlight
+        integer caret = GetCaretPosition()
+        boolean value1 = RemoveTextStyle(CARET_STYLE)
+
+        // A breakpoint's line has no tint of its own, so the
+        // caret's line is highlighted there too.
+        boolean hasDebuggerLine = HasTextStyle(DEBUGGER_STYLE)
+        if not hasDebuggerLine
+            ColoredHighlight caretHighlight
+            caretHighlight:SetColor(caretColor)
+            caretHighlight:SetLineHighlight(true)
+            caretHighlight:SetRenderPriority(-1)
+            TextStyle caretStyle
+            caretStyle:SetIndex(caret)
+            caretStyle:SetHighlight(caretHighlight)
+            AddTextStyle(CARET_STYLE, caretStyle)
+        end
+    end
+
+    /*
+        This action takes the current theme's caret line color, for a new
+        light or dark mode (QuorumStudio:ApplyColorMode). The code's own
+        colors change when the editor is parsed again.
+    */
+    action RefreshThemeColors
+        UpdateColors()
+        if HasTextStyle(CARET_STYLE)
+            PlaceCaretHighlight()
         end
     end
 
@@ -1385,13 +1403,55 @@ class CodeTextBox is TextBox, SelectionListener, BreakpointListener, GutterListe
         return FindPreviousBlock(mom)
     end
 
+    /*
+        This action returns the code editor's font: the one chosen on the
+        Fonts tab, when one was chosen and is available, and otherwise Fira
+        Code, which comes with Quorum Studio.
+
+        Attribute: Returns The font, at the code editor's size.
+    */
     action GetDefaultFont returns Font
         Font font
         font:SetSize(GetDefaultFontSize())
+        Options options = GetStudioOptions()
+        if options not= undefined
+            text name = options:GetCodeEditorFontName()
+            // Before Quorum Studio's own fonts can be found by name, at
+            // the start, the usual font is loaded from its file below.
+            if font:IsFontAvailable(name)
+                font:LoadFont(name)
+                return font
+            end
+        end
         File file
         file:SetPath("Resources/Fonts/FiraCode-Retina.ttf")
         font:LoadFont(file)
         return font
+    end
+
+    /*
+        This action returns the code editor's font size, chosen on the
+        Fonts tab, before the interface is zoomed.
+
+        Attribute: Returns The size.
+    */
+    action GetDefaultFontSize returns integer
+        Options options = GetStudioOptions()
+        if options = undefined
+            return parent:Control:GetDefaultFontSize()
+        end
+        return options:GetCodeEditorFontSize()
+    end
+
+    // This action returns Quorum Studio's options, or undefined when the
+    // box is used outside Quorum Studio.
+    private action GetStudioOptions returns Options
+        Game game = gameStateManager:GetGame()
+        if game is QuorumStudio
+            QuorumStudio studio = cast(QuorumStudio, game)
+            return studio:GetOptions()
+        end
+        return undefined
     end
 
     /*

@@ -33,6 +33,7 @@ use Libraries.Game.GameStateManager
 use Libraries.Game.Graphics.Font
 use Libraries.Game.Graphics.Label
 use Libraries.Game.Graphics.ColorGroup
+use Libraries.Game.Graphics.Color
 use Libraries.Interface.Views.ControlShaderView
 use Libraries.Development.Environment.Configuration.OptionsConstants
 use Libraries.System.File
@@ -64,6 +65,8 @@ class VariablesTab is Tab
     List variableList
 
     VariablesModel model = undefined
+    // The top rows shown, for RefreshThemeColors.
+    Array<Variable> shownRoots = undefined
     // The stopped program's symbols, for Go to type.
     SymbolTable projectTable = undefined
     VariableNameComparison comparison
@@ -169,20 +172,7 @@ class VariablesTab is Tab
         headerColumns:SetColumnText(2, "Value")
         // The title row's band: a tinted background with a line under
         // it. Dark mode's band and line are clear, so it looks as it did.
-        OptionsConstants const
-        ColorGroup headerBackground = GetThemeColor(const:LIST_HEADER_BACKGROUND_COLOR, undefined)
-        if headerBackground not= undefined
-            ControlShaderView headerView
-            headerView:Initialize()
-            header:SetView2D(headerView)
-            header:SetBackgroundColor(headerBackground)
-            ColorGroup headerLine = GetThemeColor(const:LIST_HEADER_BORDER_COLOR, undefined)
-            if headerLine not= undefined
-                headerProperties:SetBorderStyle(headerProperties:BOTTOM)
-                header:SetBorderColor(headerLine)
-                header:SetBorderThickness(1)
-            end
-        end
+        ApplyHeaderColors()
         ColorTitles()
         body:Add(header)
 
@@ -258,6 +248,7 @@ class VariablesTab is Tab
     */
     action ShowVariables(VariablesModel newModel, Array<Variable> roots)
         model = newModel
+        shownRoots = roots
         EmptyRows()
 
         ColorGroup muted = GetMutedColor()
@@ -605,6 +596,50 @@ class VariablesTab is Tab
         end
         row:SetPopupMenu(menu)
         row:SetActivationBehavior(toggleBehavior)
+    end
+
+    // The title row's band and the line under it, from the theme. A theme
+    // without a band leaves the row clear.
+    private action ApplyHeaderColors
+        OptionsConstants const
+        ColorGroup headerBackground = GetThemeColor(const:LIST_HEADER_BACKGROUND_COLOR, undefined)
+        if headerBackground = undefined
+            if header:GetView2D() not= undefined
+                Color clear
+                clear:SetColor(0, 0, 0, 0)
+                header:SetBackgroundColor(clear)
+                header:SetBorderThickness(0)
+            end
+            return now
+        end
+        if header:GetView2D() = undefined
+            ControlShaderView headerView
+            headerView:Initialize()
+            header:SetView2D(headerView)
+        end
+        header:SetBackgroundColor(headerBackground)
+        ColorGroup headerLine = GetThemeColor(const:LIST_HEADER_BORDER_COLOR, undefined)
+        if headerLine not= undefined
+            LayoutProperties headerProperties = header:GetDefaultLayoutProperties()
+            headerProperties:SetBorderStyle(headerProperties:BOTTOM)
+            header:SetBorderColor(headerLine)
+            header:SetBorderThickness(1)
+        else
+            header:SetBorderThickness(0)
+        end
+    end
+
+    /*
+    This action puts the current theme's colors on the tab, for a new light
+    or dark mode (QuorumStudio:ApplyColorMode): the title row, and the
+    stop's variables, shown again from the top (opened rows close).
+    */
+    action RefreshThemeColors
+        ApplyHeaderColors()
+        ColorTitles()
+        if model not= undefined
+            ShowVariables(model, shownRoots)
+        end
     end
 
     // The titles' color: the theme's, or the tabs' muted color.

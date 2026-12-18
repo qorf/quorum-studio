@@ -60,6 +60,22 @@ class ErrorItem is ListItem
         if iconFont not= undefined
             mark:LoadCharacter(ERROR_MARK, iconFont)
         end
+        ApplyColors(markColor, mutedColor)
+
+        // Rows are one line tall, so a message with line breaks is shown
+        // on one line. Copy keeps it as it is.
+        text message = OneLine(error:GetErrorMessage())
+        SetText(message)
+        lineDetail:SetText("line " + error:GetLineNumber())
+        SetName("Line " + error:GetLineNumber() + ", " + message)
+    end
+
+    /*
+    This action sets the colors of the row's mark and its muted line
+    number. ErrorTab:RefreshThemeColors calls it again for a new light or
+    dark mode.
+    */
+    action ApplyColors(ColorGroup markColor, ColorGroup mutedColor)
         // Both: CharacterIcon's LoadGraphics colors it from its icon color.
         if markColor not= undefined
             mark:SetColor(markColor)
@@ -68,13 +84,6 @@ class ErrorItem is ListItem
         if mutedColor not= undefined
             lineDetail:SetColor(mutedColor)
         end
-
-        // Rows are one line tall, so a message with line breaks is shown
-        // on one line. Copy keeps it as it is.
-        text message = OneLine(error:GetErrorMessage())
-        SetText(message)
-        lineDetail:SetText("line " + error:GetLineNumber())
-        SetName("Line " + error:GetLineNumber() + ", " + message)
     end
 
     action GetError returns CompilerError

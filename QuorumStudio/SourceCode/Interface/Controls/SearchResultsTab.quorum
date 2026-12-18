@@ -80,6 +80,12 @@ class SearchResultsTab is Tab
     // The rows SetSearchResults started and AddPendingRows hasn't added yet:
     // the files still to go through, the file whose line rows are being
     // added, its text, and the next of its matches.
+    // The results shown, for RefreshThemeColors.
+    Array<File> shownFiles = undefined
+    HashTable<File, Array<Pair<integer>>> shownIndices = undefined
+    integer shownFinds = 0
+    integer shownFileCount = 0
+    boolean shownLimitReached = false
     Array<File> pendingFiles = undefined
     HashTable<File, Array<Pair<integer>>> pendingIndices = undefined
     integer pendingFile = 0
@@ -190,7 +196,24 @@ class SearchResultsTab is Tab
 
     // Removes every row, from the end, which is quick for a List, and any
     // rows still waiting to be added.
+    /*
+    This action shows the last search's results again in the current
+    theme's colors, for a new light or dark mode
+    (QuorumStudio:ApplyColorMode). It does nothing when none are shown.
+    */
+    action RefreshThemeColors
+        if shownFiles = undefined
+            return now
+        end
+        Array<File> files = shownFiles
+        HashTable<File, Array<Pair<integer>>> fileIndices = shownIndices
+        ClearSearchResults()
+        SetSearchResults(files, fileIndices, shownFinds, shownFileCount, shownLimitReached)
+    end
+
     action ClearSearchResults
+        shownFiles = undefined
+        shownIndices = undefined
         pendingFiles = undefined
         pendingItem = undefined
         resultsList:Deselect()
@@ -210,6 +233,11 @@ class SearchResultsTab is Tab
     - limitReached: whether the search stopped at its limit.
     */
     action SetSearchResults(Array<File> files, HashTable<File, Array<Pair<integer>>> fileIndices, integer totalFinds, integer totalFiles, boolean limitReached)
+        shownFiles = files
+        shownIndices = fileIndices
+        shownFinds = totalFinds
+        shownFileCount = totalFiles
+        shownLimitReached = limitReached
         LoadCodeFont()
         pendingMutedColor = GetMutedColor()
         pendingOutlineColor = GetOutlineColor()

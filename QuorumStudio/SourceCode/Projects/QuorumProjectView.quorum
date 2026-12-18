@@ -1,6 +1,7 @@
 package Libraries.Development.Environment.Projects
 use Libraries.Interface.Controls.TreeItem
 use Libraries.Containers.Array
+use Libraries.Containers.Iterator
 use Libraries.System.File
 use Libraries.Development.Environment.Resources
 use Libraries.Development.Environment.Studio.Behaviors.OpenTabBehavior
@@ -164,45 +165,71 @@ class QuorumProjectView is ProjectView
         //folders:Add(source)
         projectItem:SetFile(projectFolder)
         projectItem:SetName(project:GetName())
-        GameStateManager manager
-        InterfaceOptions io = manager:GetInterfaceOptions()
-        
-        text logo = io:GetCustomProperty(optionsConstants:QUORUM_PROJECT_ICON)
-        Texture texture = resources:GetTexture(logo)
-        Icon icon
-        icon:Load(texture)
-        projectItem:SetIcon(icon)
+        projectItem:SetIcon(GetThemeIcon(optionsConstants:QUORUM_PROJECT_ICON))
         projectItem:Add(folders)
 
         return projectItem
     end
 
-    private action GetFileIcon(File file) returns Icon
-        GameStateManager manager
-        InterfaceOptions io = manager:GetInterfaceOptions()
-        
-        
-        if file:IsDirectory()
-            text logo = io:GetCustomProperty(optionsConstants:FOLDER_ICON)
-            Texture texture = resources:GetTexture(logo)
-            Icon icon
-            icon:Load(texture)
-            return icon
+    /*
+        A row's icon. The caller says whether the file is a folder, since it
+        already knows: asking the disk again for every row was a large part
+        of building the tree.
+    */
+    private action GetFileIcon(File file, boolean isFolder) returns Icon
+        if isFolder
+            return GetThemeIcon(optionsConstants:FOLDER_ICON)
         elseif resources:GetFileTypeIconKey(file) not= ""
             // A CSV, JSON, glTF, OBJ, scene, zip, image or G-code file: its own icon.
             return resources:GetFileTypeIcon(file)
         elseif not project:IsMainFile(file)
-            text logo = io:GetCustomProperty(optionsConstants:QUORUM_FILE_ICON)
-            Texture texture = resources:GetTexture(logo)
-            Icon icon
-            icon:Load(texture)
-            return icon
+            return GetThemeIcon(optionsConstants:QUORUM_FILE_ICON)
         else //THERE CAN ONLY BE ONE
-            text logo = io:GetCustomProperty(optionsConstants:QUORUM_MAIN_FILE_ICON)
-            Texture texture = resources:GetTexture(logo)
-            Icon icon
-            icon:Load(texture)
-            return icon
+            return GetThemeIcon(optionsConstants:QUORUM_MAIN_FILE_ICON)
+        end
+    end
+
+    /*
+        The icon whose image the current theme names under the given custom
+        property, such as the folder icon for light or dark mode.
+    */
+    private action GetThemeIcon(text iconProperty) returns Icon
+        GameStateManager manager
+        InterfaceOptions io = manager:GetInterfaceOptions()
+        text logo = io:GetCustomProperty(iconProperty)
+        Texture texture = resources:GetTexture(logo)
+        Icon icon
+        icon:Load(texture)
+        return icon
+    end
+
+    /*
+        Gives a project's rows the current theme's icons, such as after a
+        change from light mode to dark mode. The rows are kept, so nothing is
+        read from the disk and what was open stays open.
+
+        Attribute: Parameter projectItem The project's row, from GetLogicalTree.
+    */
+    action RefreshIcons(TreeItem projectItem)
+        if projectItem = undefined
+            return now
+        end
+        projectItem:SetIcon(GetThemeIcon(optionsConstants:QUORUM_PROJECT_ICON))
+        RefreshChildIcons(projectItem)
+    end
+
+    // The icons of every row under the given one, all the way down.
+    private action RefreshChildIcons(TreeItem item)
+        Iterator<TreeItem> children = item:GetTreeItems()
+        repeat while children:HasNext()
+            TreeItem child = children:Next()
+            if child is ProjectTreeItem
+                ProjectTreeItem row = cast(ProjectTreeItem, child)
+                if row:GetFile() not= undefined
+                    row:SetIcon(GetFileIcon(row:GetFile(), row:IsFolder()))
+                end
+            end
+            RefreshChildIcons(child)
         end
     end
 
@@ -217,7 +244,7 @@ class QuorumProjectView is ProjectView
         item:SetFile(file)
         item:SetName(file:GetFileName())
         item:SetProject(project)
-        item:SetIcon(GetFileIcon(file))
+        item:SetIcon(GetFileIcon(file, false))
 
         OpenTabBehavior openTabBehavior = behaviors:GetOpenTabBehavior()
         item:SetBehavior(openTabBehavior)
@@ -275,11 +302,11 @@ class QuorumProjectView is ProjectView
             i = i + 1
         end
 
-        value:SetIcon(GetFileIcon(source))
-        if source:IsDirectory()
-            value:SetFile(source)
-            value:SetProject(project)
-        end
+        // Only folders come here, so the disk isn't asked again.
+        value:SetFolder(true)
+        value:SetIcon(GetFileIcon(source, true))
+        value:SetFile(source)
+        value:SetProject(project)
 
         value:SetName(source:GetFileName())
         value:Add(items)
