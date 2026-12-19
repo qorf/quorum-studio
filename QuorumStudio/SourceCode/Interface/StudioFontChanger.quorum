@@ -7,6 +7,7 @@ use Libraries.Development.Environment.Studio.Interface.EditorTab
 use Libraries.Interface.Controls.Control
 use Libraries.Interface.Controls.MenuItem
 use Libraries.Interface.Controls.Tab
+use Libraries.Interface.Controls.TabPane
 use Libraries.Interface.Item2D
 use Libraries.Interface.Layouts.LayoutProperties
 use Libraries.Game.Game
@@ -115,6 +116,18 @@ class StudioFontChanger
                 end
             end
         end
+
+        // Every control on screen loads its graphics again, as when the
+        // color mode changes, so parts laid out with the old font, such as
+        // an open dialog's, are drawn with the new one.
+        layers = game:GetLayerIterator()
+        repeat while layers:HasNext()
+            Layer shownLayer = layers:Next()
+            if shownLayer is Layer2D
+                Layer2D shownLayer2D = cast(Layer2D, shownLayer)
+                shownLayer2D:ReloadControlGraphics()
+            end
+        end
     end
 
     // This action changes an item's fonts, then those of its children.
@@ -150,6 +163,24 @@ class StudioFontChanger
             if changed
                 control:RequestLayout()
             end
+            /*
+            A Label draws its letters only when its font is set, so its font
+            is set again, even when nothing above changed: a label can share
+            its font with the control holding it, such as a checkbox's text,
+            and that font was already loaded under the new name there. The
+            label redraws only if the name is new. Its width may change, so
+            it and whatever holds it are laid out again.
+            */
+            if item is Label
+                Label label = cast(Label, item)
+                label:SetFont(label:GetFont())
+                control:RequestLayout()
+                Item2D holder = item:GetParent()
+                if holder is Control
+                    Control holderControl = cast(Control, holder)
+                    holderControl:RequestLayout()
+                end
+            end
         end
 
         Array<Item2D> children = item:GetChildren()
@@ -157,6 +188,20 @@ class StudioFontChanger
         repeat while i < children:GetSize()
             ChangeItem(children:Get(i), itemPart, options)
             i = i + 1
+        end
+
+        // A tab pane's pages that aren't showing aren't its children. The
+        // editors' tabs are left to ChangeFonts, which changes each editor
+        // once.
+        if item is TabPane and not (item is CodeEditorTabPane)
+            TabPane tabPane = cast(TabPane, item)
+            Array<Tab> paneTabs = tabPane:GetTabs()
+            integer tabIndex = 0
+            repeat while tabIndex < paneTabs:GetSize()
+                Item2D page = paneTabs:Get(tabIndex):GetRelatedItem()
+                ChangeItem(page, itemPart, options)
+                tabIndex = tabIndex + 1
+            end
         end
 
         // A closed menu's items aren't its children or in a layer.
