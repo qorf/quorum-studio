@@ -52,6 +52,15 @@ class StudioFontChanger
     text newCodeEditorFont = undefined
     text newBlocksFont = undefined
 
+    /*
+    The fonts ChangeFonts has changed so far. One font can be shared by
+    controls in different parts of Studio: a block field in the palette
+    uses the blocks' own font. When the parts' old fonts have the same name,
+    that font would otherwise be changed again to the other part's new font,
+    so each font is changed only once, by the first part that reaches it.
+    */
+    Array<Font> changedFonts
+
     // Which of Studio's three fonts a part of the interface uses.
     constant integer INTERFACE_PART = 0
     constant integer CODE_EDITOR_PART = 1
@@ -87,22 +96,15 @@ class StudioFontChanger
         newCodeEditorFont = options:GetCodeEditorFontName()
         newBlocksFont = options:GetBlocksFontName()
 
+        changedFonts:Empty()
+
         GameStateManager manager
         Game game = manager:GetGame()
-        Iterator<Layer> layers = game:GetLayerIterator()
-        repeat while layers:HasNext()
-            Layer layer = layers:Next()
-            if layer is Layer2D
-                Layer2D layer2D = cast(Layer2D, layer)
-                integer i = 0
-                repeat while i < layer2D:GetSize()
-                    ChangeItem(layer2D:Get(i), INTERFACE_PART, options)
-                    i = i + 1
-                end
-            end
-        end
 
-        // Editors in tabs that aren't showing aren't in a layer.
+        // The editors go first, so the fonts they share with other parts,
+        // such as the blocks' font in the palette, take the editors' new
+        // fonts. This also reaches editors in tabs that aren't showing,
+        // which aren't in a layer.
         if game is QuorumStudio
             QuorumStudio studio = cast(QuorumStudio, game)
             CodeEditorTabPane pane = studio:GetTabPane()
@@ -113,6 +115,19 @@ class StudioFontChanger
                     EditorTab editorTab = cast(EditorTab, tab)
                     ChangeItem(editorTab:GetTextBox(), INTERFACE_PART, options)
                     ChangeItem(editorTab:GetBlockEditor(), INTERFACE_PART, options)
+                end
+            end
+        end
+
+        Iterator<Layer> layers = game:GetLayerIterator()
+        repeat while layers:HasNext()
+            Layer layer = layers:Next()
+            if layer is Layer2D
+                Layer2D layer2D = cast(Layer2D, layer)
+                integer i = 0
+                repeat while i < layer2D:GetSize()
+                    ChangeItem(layer2D:Get(i), INTERFACE_PART, options)
+                    i = i + 1
                 end
             end
         end
@@ -239,8 +254,24 @@ class StudioFontChanger
         if oldName = newName or font:GetName() not= oldName or not font:IsFontAvailable(newName)
             return false
         end
+        if WasChanged(font)
+            return false
+        end
         font:LoadFont(newName)
+        changedFonts:Add(font)
         properties:SetRenderingFlag(true)
         return true
+    end
+
+    // True if ChangeFonts has already changed this font, the same object.
+    private action WasChanged(Font font) returns boolean
+        integer index = 0
+        repeat while index < changedFonts:GetSize()
+            if changedFonts:Get(index):Equals(font)
+                return true
+            end
+            index = index + 1
+        end
+        return false
     end
 end
