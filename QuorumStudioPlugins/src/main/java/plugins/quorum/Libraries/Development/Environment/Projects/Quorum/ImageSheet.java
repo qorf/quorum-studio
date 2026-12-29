@@ -22,6 +22,21 @@ import quorum.Libraries.System.File_;
 public class ImageSheet {
     public java.lang.Object me_ = null;
     
+    /**
+     * Finds an image listed in a sheet. Project Properties saves an image's
+     * full path, but a project file can also list one relative to the project's
+     * folder, with or without a slash in front. On Mac and Linux that slash
+     * makes it look like a full path, so a full path is only used as it is if
+     * the image is there.
+     */
+    private static java.io.File FindImage(String projectPath, String image) {
+        java.io.File file = new java.io.File(image);
+        if (file.isAbsolute() && file.exists()) {
+            return file;
+        }
+        return new java.io.File(projectPath, image);
+    }
+
     public String NativeSave(File_ path) {
         quorum.Libraries.Development.Environment.Projects.Quorum.ImageSheet sheet = (quorum.Libraries.Development.Environment.Projects.Quorum.ImageSheet) me_;
         Array_ array = sheet.Get_Libraries_Development_Environment_Projects_Quorum_ImageSheet__values_();
@@ -36,8 +51,7 @@ public class ImageSheet {
             Object_ o = it.Next();
             Text t = (Text) o;
             String next = t.GetValue();
-            java.io.File file = new java.io.File(projectPath + java.io.File.separator + next);
-            String imagePath = file.getAbsolutePath();
+            String imagePath = FindImage(projectPath, next).getAbsolutePath();
             args[i] = imagePath;
             i++;
         }

@@ -62,6 +62,7 @@ use Libraries.Development.Environment.Studio.Behaviors.DiscardSingleTabBehavior
 use Libraries.Development.Environment.Studio.Interface.ModelPreviewTab
 use Libraries.Development.Environment.Studio.Behaviors.PrintBehavior
 use Libraries.Fabrication.PrintSetup
+use Libraries.System.Logging.SharedLogger
 
 class CodeEditorTabPane is TabPane, TabChangeListener
     // CSV files larger than this, in bytes, open after a warning that they
@@ -990,27 +991,38 @@ end
     end
 
     action SaveDirtyTabs
+        SharedLogger logger
         Iterator<File> iterator = GetOpenFileIterator()
         repeat while iterator:HasNext()
             File file = iterator:Next()
             Tab tab = openTabs:GetValue(file:GetAbsolutePath())
-            if tab is EditorTab
-                EditorTab et = cast(EditorTab, tab)
-                if et:IsDirty()
-                    et:Save()
-                end
-            elseif tab is VisualEditorTab
-                VisualEditorTab visualTab = cast(VisualEditorTab, tab)
-                // Only a scene with changes is written, so saving never
-                // rewrites a scene that wasn't changed.
-                if visualTab:IsDirty()
-                    visualTab:Save()
-                end
-            elseif tab is SpreadsheetTab
-                SpreadsheetTab sheetTab = cast(SpreadsheetTab, tab)
-                if sheetTab:IsDirty()
-                    sheetTab:Save()
-                end
+            // A file that can't be written, such as one whose folder was
+            // deleted, must not stop the other tabs from being saved.
+            check
+                SaveDirtyTab(tab)
+            detect e
+                logger:Log("Could not save " + file:GetAbsolutePath() + ": " + e:GetErrorMessage())
+            end
+        end
+    end
+
+    private action SaveDirtyTab(Tab tab)
+        if tab is EditorTab
+            EditorTab et = cast(EditorTab, tab)
+            if et:IsDirty()
+                et:Save()
+            end
+        elseif tab is VisualEditorTab
+            VisualEditorTab visualTab = cast(VisualEditorTab, tab)
+            // Only a scene with changes is written, so saving never
+            // rewrites a scene that wasn't changed.
+            if visualTab:IsDirty()
+                visualTab:Save()
+            end
+        elseif tab is SpreadsheetTab
+            SpreadsheetTab sheetTab = cast(SpreadsheetTab, tab)
+            if sheetTab:IsDirty()
+                sheetTab:Save()
             end
         end
     end

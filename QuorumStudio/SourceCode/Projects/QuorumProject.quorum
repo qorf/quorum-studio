@@ -131,6 +131,8 @@ public constant text PYTHON_SPIKE_PROGRAM_SLOT = "PythonSpikeProgramSlot"
     public constant text QUORUM_COMPILER = "QuorumCompiler"
     
     SharedLogger logger
+    // Whether the last Save wrote the project's file.
+    private boolean isSaved = true
 
     /* This is the file that references the standard library.*/
     File library
@@ -1193,7 +1195,28 @@ action IsPythonSpikeType returns boolean
     */
     action Save
         File properties = GetPropertiesLocation()
-        SaveProperties(properties)
+        isSaved = false
+        // The folder may have been moved, renamed or deleted while the project
+        // was open, or it may not allow writing, such as one opened from
+        // inside a zip file. That must not stop the caller, which may have
+        // other files left to save.
+        check
+            SaveProperties(properties)
+            isSaved = true
+        detect e
+            logger:Log("Could not save the project file " + properties:GetAbsolutePath() + ": " + e:GetErrorMessage())
+        end
+    end
+
+    /*
+        This action says whether the last call to Save wrote the project's file.
+        It is false if the file could not be written, for example because the
+        project's folder was moved or deleted.
+
+        Attribute: Returns False if the last Save failed.
+    */
+    action IsSaved returns boolean
+        return isSaved
     end
 
     /* This action loads a properties file from disk, in JavaScript Object Notation (JSON) 
@@ -1471,6 +1494,8 @@ detect error
             Iterator<text> iterator = sheet:GetValues()
             ProjectProperty sheetProperty
             sheetProperty:SetKey(sheet:GetName())
+            // Without this, a sheet with one image is saved as text, not a list.
+            sheetProperty:SetIsArray(true)
             repeat while iterator:HasNext()
                 text value = iterator:Next()
                 sheetProperty:Add(value)
@@ -1494,34 +1519,59 @@ detect error
             return now
         end
 
-        i = 0
-        repeat while i < object:GetSize()
-            JavaScriptObjectNotation sheetJSON = object:Get(i)
-            if not sheetJSON:IsArray()
-                logger:Log("An Image Sheet named " + sheetJSON:GetKey() +" is specified in the project properties file, but it is not an array.")
-                return now
-            end
-            text name = sheetJSON:GetKey()
+        // A project with no sheets is saved as an empty list.
+        if object:IsArrayObject()
+            SetImageSheetProperty(sheets)
+            return now
+        end
 
-            ImageSheet sheet
-            sheet:SetName(name)
-            Array<text> values
-            j = 0
-            repeat while j < sheetJSON:GetSize()
-                JavaScriptObjectNotation image = sheetJSON:Get(j)
-                if not image:IsText()
-                    logger:Log("An Image Sheet named " + sheetJSON:GetKey() +" is specified in the project properties file, it references images that are not specified in text")
-                    return now
-                end
-                text location = image:GetText()
-                values:Add(location)
-                j = j + 1
+        integer index = 0
+        repeat while index < object:GetSize()
+            JavaScriptObjectNotation sheetJSON = object:Get(index)
+            Array<text> images = ReadImages(sheetJSON)
+            // Older Studios could save a sheet with no name and no images.
+            boolean isBlank = (sheetJSON:GetKey() = "") and images:IsEmpty()
+            if not isBlank
+                ImageSheet sheet
+                sheet:SetName(sheetJSON:GetKey())
+                sheet:SetValues(images)
+                sheets:Add(sheet)
             end
-            sheet:SetValues(values)
-            sheets:Add(sheet)
-            i = i + 1
+            index = index + 1
         end
         SetImageSheetProperty(sheets)
+    end
+
+    /*
+        This action reads the image files listed for one image sheet in the
+        project's file. Older Studios saved a sheet with one image as text
+        instead of a list, so that is read too. Anything else is logged and
+        left out.
+    */
+    private action ReadImages(JavaScriptObjectNotation sheetJSON) returns Array<text>
+        Array<text> images
+        if sheetJSON:IsText()
+            images:Add(sheetJSON:GetText())
+            return images
+        end
+
+        if not sheetJSON:IsArrayObject()
+            logger:Log("An Image Sheet named " + sheetJSON:GetKey() + " is specified in the project properties file, but it is not an array.")
+            return images
+        end
+
+        JavaScriptObjectNotation list = sheetJSON:GetArray()
+        integer index = 0
+        repeat while index < list:GetSize()
+            JavaScriptObjectNotation image = list:Get(index)
+            if image:IsText()
+                images:Add(image:GetText())
+            else
+                logger:Log("An Image Sheet named " + sheetJSON:GetKey() + " is specified in the project properties file, it references images that are not specified in text")
+            end
+            index = index + 1
+        end
+        return images
     end
 
     private action AddMultivalueTextProperty(JavaScriptObjectNotation object)

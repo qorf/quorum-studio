@@ -478,20 +478,30 @@ TextField spikeProgramSlot
     selection changes this action sets the correct images list, dependent on the 
     imageSheet selected in the imageSheets list*/
     action SetCurrentImageList(integer sheetIndex)
-        imagesList:Empty()
-        List list = imagesListArray:Get(sheetIndex)
+        ShowImages(sheetIndex)
+        imagesList:Activate()
+    end
 
-        if list not= undefined
-            integer i = 0
-            repeat while i < list:GetSize()
-                output list:Get(i)
-                imagesList:Add(list:Get(i))
-                i = i + 1
-            end
+    /* Fills the images list with the images of the given sheet, and selects the
+    first one. The list is left empty if there is no such sheet, or if the sheet
+    has no images. */
+    private action ShowImages(integer sheetIndex)
+        imagesList:Deselect()
+        imagesList:Empty()
+        if sheetIndex < 0 or sheetIndex >= imagesListArray:GetSize()
+            return now
         end
 
-        imagesList:Select(0)
-        imagesList:Activate()
+        List list = imagesListArray:Get(sheetIndex)
+        integer i = 0
+        repeat while i < list:GetSize()
+            imagesList:Add(list:Get(i))
+            i = i + 1
+        end
+
+        if imagesList:GetSize() > 0
+            imagesList:Select(0)
+        end
     end
 
     /*returns the list of images associated with the given index */
@@ -525,26 +535,51 @@ TextField spikeProgramSlot
     end
 
     action EditImageSheetName(text imageSheetName, integer index)
-        imageSheetsList:Add(index, imageSheetName)
+        if index < 0 or index >= imageSheetsList:GetSize()
+            return now
+        end
+        ListItem sheetItem = imageSheetsList:GetListItem(index)
+        sheetItem:SetText(imageSheetName)
+        // Selecting it again updates the name the selection reports.
+        imageSheetsList:Select(index)
     end
 
+    /* Removes the given sheet, and shows the images of the one that takes its
+    place. Does nothing if there is no such sheet, such as when none is selected. */
     action RemoveImageSheet(integer index)
+        if index < 0 or index >= imageSheetsList:GetSize()
+            return now
+        end
+
         imageSheetCount = imageSheetCount - 1
+        imageSheetsList:Deselect()
         imageSheetsList:Remove(index)
         imagesListArray:RemoveAt(index)
+
+        integer next = index
+        if next >= imageSheetsList:GetSize()
+            next = imageSheetsList:GetSize() - 1
+        end
+        if next >= 0
+            imageSheetsList:Select(next)
+        end
+        ShowImages(next)
     end
    
+    /* Removes an image from the given sheet. Does nothing if there is no such
+    image on screen, such as when the sheet has none. */
     action RemoveImage(integer imageIndex, integer sheetIndex)
-        ListItem listItem = cast(ListItem, imagesList:GetItem(imageIndex))
-        imagesList:Remove(listItem)
-        List list 
-        integer i = 0
-        repeat while i < imagesList:GetSize()
-            list:Add(imagesList:GetListItem(i))
-            i = i + 1
+        if imageIndex < 0 or imageIndex >= imagesList:GetSize()
+            return now
         end
-        imagesListArray:RemoveAt(sheetIndex)
-        imagesListArray:Add(sheetIndex, list)
+        if sheetIndex < 0 or sheetIndex >= imagesListArray:GetSize()
+            return now
+        end
+
+        List images = imagesListArray:Get(sheetIndex)
+        if imageIndex < images:GetSize()
+            images:Remove(imageIndex)
+        end
         SetCurrentImageList(sheetIndex)
     end
 

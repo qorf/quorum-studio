@@ -2,6 +2,8 @@ package Libraries.Development.Environment.Studio.Behaviors
 
 use Libraries.Interface.Events.BehaviorEvent
 use Libraries.Development.Environment.Studio.Interface.ProjectPropertiesDialog
+use Libraries.Development.Environment.Studio.Interface.ErrorDialog
+use Libraries.Development.Environment.Projects.Quorum.QuorumProject
 
 class ProjectPropertiesOkBehavior is QuorumStudioBehavior
     
@@ -18,5 +20,12 @@ class ProjectPropertiesOkBehavior is QuorumStudioBehavior
     action Run(BehaviorEvent event)
         dialog:SavePropertyChanges()
         dialog:Hide()
+
+        QuorumProject project = dialog:GetProject()
+        if not project:IsSaved()
+            ErrorDialog problem
+            problem:SetError("Cannot save the project's properties. Check that its folder still exists.")
+            problem:Show()
+        end
     end
 end

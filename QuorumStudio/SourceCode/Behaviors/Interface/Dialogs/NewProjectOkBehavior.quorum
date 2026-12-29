@@ -7,9 +7,14 @@ use Libraries.System.File
 use Libraries.Development.Environment.Studio.QuorumStudio
 use Libraries.Development.Environment.Projects.ProjectManager
 use Libraries.Development.Environment.Studio.Interface.ErrorDialog
+use Libraries.System.Properties
+use Libraries.System.Logging.SharedLogger
 
 
 class NewProjectOkBehavior is QuorumStudioBehavior
+
+    // Windows doesn't allow these, or a double quote, in a folder's name.
+    private constant text WINDOWS_FORBIDDEN_CHARACTERS = "<>:|?*"
 
     QuorumProject project
     NewProjectDialog dialog = undefined
@@ -28,9 +33,16 @@ class NewProjectOkBehavior is QuorumStudioBehavior
             me:dialog:ActivateCancelButton()
         elseif me:dialog:GetLocation() = ""
             me:dialog:ActivateCancelButton()
+        elseif not IsNameAllowed(me:dialog:GetProjectName())
+            text quote = ""
+            quote = quote:GetDoubleQuote()
+            dialog:ActivateCancelButton()
+            ErrorDialog nameDialog
+            nameDialog:SetError("A project's name can't contain any of these: < > : | ? * " + quote)
+            nameDialog:Show()
         else
 
-            me:project = me:dialog:CreateNewProject()
+            me:project = MakeProject()
             if me:project = undefined
                 //This means there was an error
                 ErrorDialog eDialog
@@ -51,5 +63,39 @@ class NewProjectOkBehavior is QuorumStudioBehavior
 
             me:dialog:Hide()
         end
+    end
+
+    /* Makes the project's folder and files. It returns undefined if they can't be
+    made, for example because the location isn't a valid path. */
+    private action MakeProject returns QuorumProject
+        SharedLogger logger
+        QuorumProject made = undefined
+        check
+            made = me:dialog:CreateNewProject()
+        detect e
+            logger:Log("Could not create the project " + me:dialog:GetProjectName() + ": " + e:GetErrorMessage())
+        end
+        return made
+    end
+
+    /* Whether this computer allows the name for a folder. */
+    private action IsNameAllowed(text name) returns boolean
+        Properties properties
+        if not properties:IsWindows()
+            return true
+        end
+
+        if name:Contains(name:GetDoubleQuote())
+            return false
+        end
+
+        integer index = 0
+        repeat while index < WINDOWS_FORBIDDEN_CHARACTERS:GetSize()
+            if name:Contains(WINDOWS_FORBIDDEN_CHARACTERS:GetCharacter(index))
+                return false
+            end
+            index = index + 1
+        end
+        return true
     end
 end

@@ -34,14 +34,30 @@ class ProjectPropertiesAddImageFolderBehavior is QuorumStudioBehavior
     end
 
     action Run(BehaviorEvent event)    
+        // As the Add button does: make a sheet if there are none, and use the
+        // first one if none is selected.
+        if imageSheetsList:GetSize() = 0
+            me:dialog:AddNewImageSheet("assets")
+            me:dialog:ToggleEnableImageSheets()
+            imageSheetsList:Select(0)
+        end
+
         ListSelection sheetSelection = imageSheetsList:GetSelection() 
         integer sheetIndex = sheetSelection:GetIndex()
+        if sheetIndex < 0
+            sheetIndex = 0
+        end
 
         imageList = me:dialog:GetCurrentImageList(sheetIndex)            
         FileChooser chooser
 
         QuorumProject project = dialog:GetProject()
         File imageFolder = chooser:ChooseFolderDialog(project:GetLocation())
+
+        // The user canceled.
+        if imageFolder = undefined
+            return now
+        end
 
         if imageFolder:IsDirectory()
             Array<File> images = imageFolder:GetDirectoryListing()
