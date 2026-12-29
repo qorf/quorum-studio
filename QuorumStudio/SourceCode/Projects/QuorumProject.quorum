@@ -722,6 +722,67 @@ public constant text PYTHON_SPIKE_PROGRAM_SLOT = "PythonSpikeProgramSlot"
         end
     end
 
+    /*
+        This action finds the file that a saved dependency, such as a source
+        file or a jar, refers to. A path that starts with a drive, like
+        C:\Tools\abc.quorum, is a full path and is used as it is. Any other
+        path is tried from the root of the project first, so /dep/abc.quorum
+        is the file abc.quorum in the project's dep folder. If no such file
+        exists, a path that starts with a separator is tried as a full path,
+        as Mac and Linux write them.
+
+        Attribute: Parameter value The path, as it is saved in the project
+        Attribute: Returns the file, from the root of the project if none exists
+    */
+    action GetDependencyFile(text value) returns File
+        if StartsWithDrive(value)
+            File onDrive
+            onDrive:SetAbsolutePath(value)
+            return onDrive
+        end
+
+        File inProject = ComputeRelativePath(GetLocation(), value)
+        if inProject:Exists()
+            return inProject
+        end
+
+        if StartsWithRootFolder(value)
+            File outsideProject
+            outsideProject:SetAbsolutePath(value)
+            if outsideProject:Exists()
+                return outsideProject
+            end
+        end
+        return inProject
+    end
+
+    /* Whether a path starts with a Windows drive and a separator, like C:\ or C:/ */
+    private action StartsWithDrive(text value) returns boolean
+        integer driveSize = 3
+        if value:GetSize() <= driveSize
+            return false
+        end
+        text afterLetter = value:GetSubtext(1, driveSize)
+        if afterLetter = ":\"
+            return true
+        end
+        return afterLetter = ":/"
+    end
+
+    /*
+        Whether a path starts with a separator and names a folder after it,
+        like /Users/abc.quorum. File:SetAbsolutePath can't take a path whose
+        only separator is the first character, so /abc.quorum isn't one.
+    */
+    private action StartsWithRootFolder(text value) returns boolean
+        text path = value:Replace("\", "/")
+        if not path:StartsWith("/")
+            return false
+        end
+        text afterRoot = path:GetSubtext(1, path:GetSize())
+        return afterRoot:IndexOf("/") >= 0
+    end
+
     action ComputeRelativePath(File file, text val) returns File
         Array<text> values = GetPaths(val)
         File directory = file
@@ -1131,7 +1192,7 @@ action IsPythonSpikeType returns boolean
             text value = iterator:Next()
 
             
-            File file = ComputeRelativePath(GetLocation(), value)
+            File file = GetDependencyFile(value)
             //file:SetPath(value)
             compiler:AddJar(file)
         end
