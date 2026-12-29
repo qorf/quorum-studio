@@ -33,10 +33,12 @@ class ProjectPropertiesAddJavaClassFolderBehavior is QuorumStudioBehavior
         FileChooser chooser
 
         QuorumProject project = dialog:GetProject()
-        File folder = chooser:OpenFileDialog(project:GetLocation())
+        File folder = chooser:ChooseFolderDialog(project:GetLocation())
 
-        if folder not= undefined and folder:IsDirectory()
-            javaClassList:Add(folder:GetAbsolutePath())
+        if folder not= undefined
+            if folder:IsDirectory()
+                javaClassList:Add(project:GetDependencyPath(folder))
+            end
         end
     end
 end

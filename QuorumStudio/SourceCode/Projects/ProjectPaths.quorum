@@ -1,7 +1,10 @@
 package Libraries.Development.Environment.Projects
 
+use Libraries.Containers.Array
+
 /*
-    ProjectPaths answers whether a path is inside a folder. The folder must
+    ProjectPaths answers whether a path is inside a folder, and how to get to
+    a path from a folder. To be inside, the folder must
     be followed by a separator in the path, so "Game" doesn't hold
     "GameTwo/Main.quorum", and / and \ are treated alike, so Windows paths
     compare the same way as Mac and Linux ones.
@@ -27,5 +30,64 @@ class ProjectPaths
             return true
         end
         return inner:StartsWith(folder + "/")
+    end
+
+    /*
+        The way to a file from a folder, with / between the parts and .. for
+        each folder to go up. From C:\Work\Game, the file
+        C:\Work\Tools\Keys.quorum is ../Tools/Keys.quorum. A file on another
+        drive, or on a network share, can't be reached this way, so its path
+        is given back as it was.
+
+        Attribute: Parameter folderPath The folder's absolute path
+        Attribute: Parameter path The file's absolute path
+        Attribute: Returns the path from the folder, or the absolute path if there isn't one
+    */
+    action GetPathFrom(text folderPath, text path) returns text
+        text folder = folderPath:Replace("\", "/")
+        text target = path:Replace("\", "/")
+        if target:StartsWith("//")
+            return path
+        end
+
+        Array<text> folderParts = folder:Split("/")
+        Array<text> targetParts = target:Split("/")
+
+        // How many parts, from the start, are the same in both. The target's
+        // last part is the file itself, so it is never counted.
+        integer matchingParts = 0
+        boolean isMatching = true
+        repeat while isMatching
+            isMatching = false
+            if matchingParts < folderParts:GetSize()
+                if matchingParts < targetParts:GetSize() - 1
+                    if folderParts:Get(matchingParts) = targetParts:Get(matchingParts)
+                        matchingParts = matchingParts + 1
+                        isMatching = true
+                    end
+                end
+            end
+        end
+
+        if matchingParts = 0
+            return path
+        end
+
+        text result = ""
+        integer index = matchingParts
+        repeat while index < folderParts:GetSize()
+            result = result + "../"
+            index = index + 1
+        end
+
+        index = matchingParts
+        repeat while index < targetParts:GetSize()
+            result = result + targetParts:Get(index)
+            if index < targetParts:GetSize() - 1
+                result = result + "/"
+            end
+            index = index + 1
+        end
+        return result
     end
 end

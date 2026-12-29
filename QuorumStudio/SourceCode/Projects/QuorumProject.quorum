@@ -738,6 +738,7 @@ public constant text PYTHON_SPIKE_PROGRAM_SLOT = "PythonSpikeProgramSlot"
         if StartsWithDrive(value)
             File onDrive
             onDrive:SetAbsolutePath(value)
+            EndWorkingDirectoryWithSeparator(onDrive)
             return onDrive
         end
 
@@ -750,10 +751,47 @@ public constant text PYTHON_SPIKE_PROGRAM_SLOT = "PythonSpikeProgramSlot"
             File outsideProject
             outsideProject:SetAbsolutePath(value)
             if outsideProject:Exists()
+                EndWorkingDirectoryWithSeparator(outsideProject)
                 return outsideProject
             end
         end
         return inProject
+    end
+
+    /*
+        Ends a file's working directory with a separator, as ComputeRelativePath
+        does. The compiler names each class in a plugin folder by what follows
+        the working directory, so without it the name would be
+        /plugins/Example.class instead of plugins/Example.class, which Java
+        can't find.
+    */
+    private action EndWorkingDirectoryWithSeparator(File file)
+        file:SetWorkingDirectory(file:GetWorkingDirectory() + "/")
+    end
+
+    /*
+        This action gives the path to save in the project for a dependency,
+        such as a source file, a jar or a plugin folder. The path is from the
+        root of the project when it can be, so the project still works when it
+        is moved or shared along with the file. Otherwise, as for a file on
+        another drive, it is the full path. GetDependencyFile finds the file
+        again.
+
+        Attribute: Parameter file The file or folder the project depends on
+        Attribute: Returns the path to save
+    */
+    action GetDependencyPath(File file) returns text
+        text fullPath = file:GetAbsolutePath()
+        ProjectPaths paths
+        text fromProject = paths:GetPathFrom(GetLocation():GetAbsolutePath(), fullPath)
+
+        // Only a path that leads back to the same file is safe to save.
+        File found = GetDependencyFile(fromProject)
+        text foundPath = found:GetAbsolutePath()
+        if foundPath:EqualsIgnoringCase(fullPath)
+            return fromProject
+        end
+        return fullPath
     end
 
     /* Whether a path starts with a Windows drive and a separator, like C:\ or C:/ */
@@ -1180,7 +1218,7 @@ action IsPythonSpikeType returns boolean
             text value = iterator:Next()
 
             
-            File file = ComputeRelativePath(GetLocation(), value)
+            File file = GetDependencyFile(value)
             //file:SetPath(value)
             compiler:AddPluginFolder(file)
         end
